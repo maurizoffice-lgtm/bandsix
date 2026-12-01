@@ -56,11 +56,27 @@
     for (const ty of TYPE_ORDER.filter(x=>TYPES[x].sec===sec)){ const s=stats[ty]; if (s && s.t){ c+=s.c; t+=s.t; } }
     const done = store.get('done', {}); let n=0, d=0;
     for (const ty of TYPE_ORDER.filter(x=>TYPES[x].sec===sec)){ const p=freePool(ty); n+=p.length; d+=p.filter(x=>done[ty+':'+x.id]).length; }
-    return {acc: pct(c,t), q:t, done:d, total:n};
+    // Writing/Speaking tasks rated 0-5 (email, disc, interview, repeat): latest rated attempt per task counts as score/5
+    let sv=0, sn=0; const atts = store.get('attempts', []);
+    for (const ty of TYPE_ORDER.filter(x=>TYPES[x].sec===sec && ['email','disc','interview','repeat'].includes(x))){
+      const latest = {};
+      for (const a of atts) if (a.type===ty && (!latest[a.id] || a.date>latest[a.id].date)) latest[a.id]=a;
+      const ids = new Set([...Object.keys(latest), ...Object.keys(done).filter(k=>k.startsWith(ty+':')).map(k=>k.slice(ty.length+1))]);
+      for (const id of ids){
+        const a = latest[id]; let v = null;
+        if (a && a.score!=null) v = a.score;
+        else if (ty==='repeat' && a && a.resp && Array.isArray(a.resp.sc)){ const xs=a.resp.sc.filter(x=>x!=null); if (xs.length) v = xs.reduce((p,q)=>p+q,0)/xs.length; }
+        else if (done[ty+':'+id] && done[ty+':'+id].score!=null) v = done[ty+':'+id].score;
+        if (v!=null){ sv += v/5; sn++; }
+      }
+    }
+    const tot = t + sn; const acc = tot ? Math.round((c + sv)/tot*100) : null;
+    const label = [t? t+' Fragen':null, sn? sn+' bewertet':null].filter(Boolean).join(' · ');
+    return {acc, q:tot, qLabel:label, done:d, total:n};
   }
   function lastExam(){ const hist = store.get('history', []); return hist.length ? hist[hist.length-1] : null; }
   function greeting(){ const hr=new Date().getHours(); return hr<5?'Gute Nacht':hr<11?'Guten Morgen':hr<18?'Hallo':'Guten Abend'; }
-  function testDate(){ const s = store.get('testDate', null); if (!s) return null; const d=new Date(s); return isNaN(d) ? null : d; }
+  function testDate(){ const s = store.get('testDate', null); if (!s) return null; const d = new Date(s); return isNaN(d) ? null : d; }
   function ring(p, label, sub){
     const v = p==null ? 0 : Math.max(0,Math.min(100,p));
     return h('div',{class:'ring-lg', style:'--p:'+v}, h('div',{class:'ring-in'}, h('b',null,label), sub? h('small',null,sub):null));
@@ -100,7 +116,6 @@
     const run = offlineTargeted();
     if (run) startRun(run); else toast('Noch zu wenige Antworten. Übe erst ein paar Aufgaben im Training.');
   }
-
 
   /* ---------- plan: free sample tasks, paid mock tests and packs ----------
      Free: every training task we have, a few less in Listening and Writing. Mock tests are paid.
@@ -285,6 +300,17 @@
   };
 
   /* ---------- views ---------- */
+  function resumeBar(){
+    const rs = getRuns().slice(0,6); if (!rs.length) return null;
+    return h('div',null, rs.map(saved=>{
+      const s0 = saved.secs[Math.min(saved.si, saved.secs.length-1)];
+      return h('div',{class:'resume'},
+        h('div',{class:'resume-ic', svg:IC.play}),
+        h('div',{style:'flex:1;min-width:180px'}, h('b',null,'Weitermachen: '+saved.title), h('div',{class:'small muted'}, SEC[s0.key].name+', Aufgabe '+(saved.ui+1)+' von '+s0.units.length+(saved.secLeft!=null? ' · Restzeit '+fmt(saved.secLeft):''))),
+        h('div',{class:'row'}, h('button',{class:'btn primary', onclick:()=>resumeRun(saved.id)},'Fortsetzen'), h('button',{class:'btn ghost', onclick:()=>{ dropRun(saved.id); renderHome(); }},'Verwerfen')));
+    }));
+  }
+
   function viewStart(){
     const out = [];
     const ex = lastExam();
@@ -297,13 +323,13 @@
       countdown = h('div',{class:'hero-count'},
         h('div',{class:'eyebrow'}, 'Testtermin'),
         h('div',{class:'big'}, ms>0 ? days : '🎯', ms>0 ? h('small',null, days===1?' Tag':' Tage') : null),
-        h('div',{class:'small'}, td.toLocaleDateString('de-DE',{weekday:'short', day:'numeric', month:'long', year:'numeric'})),
+        h('div',{class:'small'}, td.toLocaleDateString('de-DE',{weekday:'short', day:'numeric', month:'long', year:'numeric'})+(td.getHours()? ' · '+td.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}) : '')),
         h('button',{class:'link-btn', onclick:()=>{ store.set('testDate', null); renderHome(); }}, 'Termin ändern'));
     } else {
       const inp = h('input',{type:'date', class:'date-in', 'aria-label':'Datum deines Tests', min:new Date().toISOString().slice(0,10)});
       countdown = h('div',{class:'hero-count'},
         h('div',{class:'eyebrow'}, 'Testtermin'),
-        h('p',{class:'small'}, 'Trag dein Datum ein, dann zählt Bandsix für dich herunter.'),
+        h('p',{class:'small'}, 'Trag dein Datum ein, dann zählt der Trainer für dich herunter.'),
         h('div',{class:'row'}, inp, h('button',{class:'btn small', onclick:()=>{ if (!inp.value) return toast('Bitte ein Datum wählen.'); store.set('testDate', inp.value+'T09:00'); renderHome(); }}, 'Speichern')));
     }
     out.push(h('section',{class:'dash-hero'},
@@ -314,31 +340,25 @@
         h('p',{class:'lead'}, ex ? `Dein letzter Probetest: ${ex.title}. Trainiere jetzt gezielt die Aufgabentypen, die dich am meisten kosten.` : unlocked() ? 'Ein kompletter Probetest zeigt dir in 85 Minuten, wo du stehst. Danach trainierst du gezielt deine Schwächen.' : `${freeTotals().free} Gratis-Aufgaben aus allen vier Teilen, mit Lösung und Erklärung auf Deutsch. Wenn du bereit bist, misst du dich in einem Probetest in voller Länge.`),
         h('div',{class:'row'},
           unlocked()
-            ? h('button',{class:'btn primary lg', onclick:()=>{ const m = MOCKS.find(m=>!store.get('history',[]).some(x=>x.title && x.title.includes(m.name))) || MOCKS[0]; startRun(buildMock(m)); }}, ex ? 'Nächsten Probetest starten' : 'Probetest starten')
+            ? h('button',{class:'btn primary lg', onclick:()=>{ const m = MOCKS.find(m=>!store.get('history',[]).some(x=>x.title && (x.title===m.name || x.title.startsWith(m.name+' ·')))) || MOCKS[0]; startRun(buildMock(m)); }}, ex ? 'Nächsten Probetest starten' : 'Probetest starten')
             : h('button',{class:'btn primary lg', onclick:()=>setTab('training')}, 'Kostenlos üben'),
           unlocked()
             ? h('button',{class:'btn glass lg', onclick:()=>setTab('training')}, 'Zum Training')
             : h('button',{class:'btn glass lg', onclick:()=>setTab('tests')}, 'Probetests ansehen'))),
+
       h('div',{class:'dash-hero-side'},
         h('div',{class:'hero-band'}, h('div',{class:'eyebrow'}, 'Geschätztes Band'), h('div',{class:'big'}, band), h('div',{class:'small'}, ex && ex.overall!=null ? '≈ '+CONC[ex.overall]+' von 120' : 'nach deinem ersten Probetest')),
         countdown)));
 
     // resume
-    const saved = store.get('run', null);
-    if (saved && saved.secs){
-      const s0 = saved.secs[saved.si];
-      out.push(h('div',{class:'resume'},
-        h('div',{class:'resume-ic', svg:IC.play}),
-        h('div',{style:'flex:1;min-width:180px'}, h('b',null,'Weitermachen: '+saved.title), h('div',{class:'small muted'}, SEC[s0.key].name+', Teil '+(saved.ui+1)+' von '+s0.units.length+(saved.secLeft!=null? ' · Restzeit '+fmt(saved.secLeft):''))),
-        h('div',{class:'row'}, h('button',{class:'btn primary', onclick:()=>resumeRun()},'Fortsetzen'), h('button',{class:'btn ghost', onclick:()=>{ store.set('run',null); renderHome(); }},'Verwerfen'))));
-    }
+    { const rb = resumeBar(); if (rb) out.push(rb); }
 
     // recommendations
     const mist = mistakeKeys(); const weak = weaknesses();
     const recs = [];
     if (weak.length){
       const b = h('button',{class:'btn primary small', onclick:()=>startTargeted(b)}, 'Gezielt üben');
-      recs.push(h('article',{class:'rec'}, h('div',{class:'rec-tag bad'}, 'Schwäche'), h('h3',null, SKILL_DE[weak[0].skill]||weak[0].skill), h('p',{class:'muted small'}, Math.round(weak[0].acc*100)+' % richtig bei den letzten Antworten. Bandsix stellt dir passende Aufgaben zusammen.'), b));
+      recs.push(h('article',{class:'rec'}, h('div',{class:'rec-tag bad'}, 'Schwäche'), h('h3',null, SKILL_DE[weak[0].skill]||weak[0].skill), h('p',{class:'muted small'}, Math.round(weak[0].acc*100)+' % richtig bei den letzten Antworten. Der Trainer stellt dir passende Aufgaben zusammen.'), b));
     }
     if (mist.length) recs.push(h('article',{class:'rec'}, h('div',{class:'rec-tag warn'}, 'Fehlerheft'), h('h3',null, mist.length+' Aufgaben zum Wiederholen'), h('p',{class:'muted small'}, 'Sie verschwinden, sobald du sie besser löst.'), h('button',{class:'btn small', onclick:()=>startRun(buildMistakeRun())}, 'Fehler wiederholen')));
     const done = store.get('done', {});
@@ -352,10 +372,111 @@
       const s = secStats(sk);
       return h('button',{class:'stile sec-'+sk, onclick:()=>{ setTrainSec(sk); setTab('training'); }},
         h('div',{class:'stile-top'}, h('span',{class:'stile-ic', svg:SEC[sk].ic}), h('span',{class:'stile-name'}, SEC[sk].name)),
-        ring(s.acc, s.acc==null?'–':s.acc+'%', s.q? s.q+' Fragen':'noch offen'),
-        h('div',{class:'stile-foot'}, h('div',{class:'meter'}, h('i',{style:'width:'+(s.total? s.done/s.total*100:0)+'%'})), h('span',{class:'small muted'}, s.done+' / '+s.total+' Aufgaben')));
+        ring(s.acc, s.acc==null?'–':s.acc+'%', s.q? 'richtig' : (s.done? 'unbewertet':'noch offen')),
+        h('div',{class:'stile-foot'}, h('div',{class:'meter'}, h('i',{style:'width:'+(s.total? s.done/s.total*100:0)+'%'})), h('span',{class:'small muted'}, s.done+' / '+s.total+' Aufgaben'+(s.qLabel? ' · '+s.qLabel : ''))));
     })));
+    out.push(...aboutBlocks());
     return out;
+  }
+
+  /* ---------- start page: test structure, scoring, what Bandsix offers ---------- */
+  function aboutBlocks(){
+    const out = [];
+    const PARTS = [
+      ['reading','50 Fragen · ca. 27–30 Min · adaptiv','Complete the Words · Read in Daily Life · Read an Academic Passage'],
+      ['listening','47 Fragen · ca. 18–29 Min · adaptiv','Choose a Response · Conversation · Announcement · Academic Talk'],
+      ['writing','12 Aufgaben · 23 Min','Build a Sentence · Write an Email (7 Min) · Academic Discussion (10 Min)'],
+      ['speaking','11 Aufgaben · ca. 8 Min','Listen and Repeat (7 Sätze) · Take an Interview (4 × 45 s)']];
+    out.push(sectionTitle('Der Test', 'So ist der Test aufgebaut', 'Vier Teile, elf Aufgabentypen, insgesamt rund 90 Minuten. Reading und Listening passen sich an: Wer im ersten Block gut ist, bekommt einen schwereren zweiten Block.'));
+    out.push(h('div',{class:'about-parts'}, PARTS.map(([k,meta,types],i)=>h('div',{class:'about-part sec-'+k},
+      h('span',{class:'about-num'}, '0'+(i+1)), h('h3',null, SEC[k].name), h('b',null, meta), h('p',null, types)))));
+    // scoring
+    const bands = [6,5.5,5,4.5,4,3.5,3,2.5,2];
+    const pctOf = {6:97,5.5:92,5:85,4.5:77,4:68,3.5:58,3:48,2.5:38,2:28};
+    out.push(sectionTitle('Bewertung', 'Bänder 1 bis 6 und was sie bedeuten', 'Jeder Teil bekommt ein Band von 1 bis 6 in halben Schritten. Das Gesamtband ist der Durchschnitt der vier Teile, auf halbe Bänder gerundet.'));
+    out.push(h('div',{class:'about-grid'},
+      h('div',{class:'panel tbl-wrap item-list'}, h('table',null,
+        h('thead',null, h('tr',null, ['Band','Niveau','Alte Skala 0–120','Im Trainer nötig'].map(x=>h('th',null,x)))),
+        h('tbody',null, bands.map(b=>h('tr',{class: b>=5?'about-hi':null}, h('td',null, h('b',null, b.toFixed(1).replace('.',','))), h('td',null, CEFR(b)), h('td',null, CONC[b]), h('td',null, 'ab '+pctOf[b]+' % richtig'))))),
+        h('p',{class:'small muted', style:'margin-top:10px'}, 'Niveau und alte Skala laut ETS. Die Prozentwerte sind die bewusst strenge Umrechnung dieses Trainers für Reading und Listening: ETS veröffentlicht keine Umrechnungstabelle. Writing und Speaking werden je Aufgabe mit 0 bis 5 bewertet.')),
+      h('div',{class:'stack'},
+        h('div',{class:'panel stack-s'}, h('b',null,'Einzelne Teile auf der alten Skala (0–30), laut ETS'),
+          h('div',{class:'tbl-wrap'}, h('table',null,
+            h('thead',null, h('tr',null, ['Band','Reading','Listening','Writing','Speaking'].map(x=>h('th',null,x)))),
+            h('tbody',null, [['6','29–30','28–30','29–30','28–30'],['5,5','27–28','26–27','27–28','27'],['5','24–26','22–25','24–26','25–26']].map(r=>h('tr',null, r.map((c,i)=>h('td',null, i? c : h('b',null,c))))))))),
+        h('div',{class:'callout'}, h('b',null,'Was Unis meist verlangen: '), 'Viele Master-Programme in Großbritannien wollen rund 100 bis 110 Punkte auf der alten Skala, also ungefähr Band 5 bis 5,5 (C1), oft mit Mindestwerten pro Teil. Maßgeblich ist immer die Vorgabe der jeweiligen Uni.'))));
+    // value proposition
+    const nItems = TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length, 0);
+    const FEAT = [
+      ['⏱','Probetests wie im echten Test', MOCKS.length+' komplette Probetests in voller Länge mit offiziellen Zeiten, Audio nur einmal und Band-Schätzung am Ende. Ihre Aufgaben kommen im Training nie vor.'],
+      ['◎','Training für alle elf Aufgabentypen', nItems+' Übungsaufgaben auf dem Niveau des schweren zweiten Blocks, jede mit Lösung und Erklärung auf Deutsch.'+((SAMPLE && !AI_OFF) ? ' Neue Aufgaben schreibt die KI auf Knopfdruck.' : '')],
+      (SAMPLE && !AI_OFF) ? ['✎','Writing und Speaking mit KI-Bewertung', 'Bewertung nach den offiziellen ETS-Rastern von 0 bis 5, mit Korrekturen, verbesserter Beispielversion und Messung deines Sprechtempos.'] : ['✎','Writing und Speaking nach ETS-Raster', 'Du bewertest dich Punkt für Punkt nach den offiziellen Rastern von 0 bis 5. Beim Sprechen misst der Trainer dein Tempo und deine Pausen.'],
+      ['⚑','Deine Schwächen gezielt trainieren', 'Der Trainer merkt sich jede Antwort, erkennt die Fragetypen und Fehlermuster, die dich am meisten kosten, und stellt passende Aufgaben zusammen.'],
+      ['✦','Redemittel und offizielle Kriterien', 'Formulierungshilfen für E-Mail, Diskussion und Interview direkt neben der Aufgabe, dazu die ETS-Kriterien für jede Bewertung.'],
+      ['↻','Fortschritt, der nicht verloren geht', 'Jede Antwort wird laufend in diesem Browser gespeichert. Unter Fortschritt siehst du Trefferquoten, Noten und alte Versuche. Unter „Mehr“ sicherst du alles als Datei.']];
+    out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
+    out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
+    out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
+    return out;
+  }
+
+  /* ETS-Begleiter: answer sheet, timer and scoring for the official ETS practice PDF. Contains NO ETS content; the key is typed in by the user. */
+  function etsPanel(){
+    const S = store.get('ets', {reading:{n:50,min:30,ans:'',key:''}, listening:{n:47,min:29,ans:'',key:''}, writing:{sc:''}, speaking:{sc:''}, notes:''});
+    const save = () => store.set('ets', S);
+    const wrap = h('div',{class:'panel stack-s'});
+    let tick = null;
+    const toks = v => (v||'').split(/[\s,;]+/).filter(Boolean);
+    const mkSec = (k, label) => {
+      const sec = S[k]; const box = h('div',{class:'stack-s', style:'border-top:1px solid var(--line,#ffffff22);padding-top:10px'});
+      const clock = h('b',null, sec.min+':00'); let end=null;
+      const start = h('button',{class:'btn small', onclick:()=>{ if (tick){ clearInterval(tick); tick=null; } end=Date.now()+sec.min*60000; tick=setInterval(()=>{ const r=(end-Date.now())/1000; clock.textContent=fmt(r); if(r<=0){ clearInterval(tick); tick=null; toast(label+': Zeit ist um'); } },500); }}, 'Timer starten');
+      const n = h('input',{type:'number', min:1, max:120, value:sec.n, style:'width:70px', oninput:e=>{ sec.n=+e.target.value||0; save(); }});
+      const mi = h('input',{type:'number', min:1, max:90, value:sec.min, style:'width:70px', oninput:e=>{ sec.min=+e.target.value||1; clock.textContent=sec.min+':00'; save(); }});
+      const ans = h('textarea',{rows:2, placeholder:'Deine Antworten in Reihenfolge, getrennt durch Leerzeichen, zum Beispiel: B A D complete C …', style:'width:100%', oninput:e=>{ sec.ans=e.target.value; save(); }}, sec.ans);
+      const key = h('textarea',{rows:2, placeholder:'Lösungsschlüssel aus dem PDF, gleiche Reihenfolge (selbst eintippen)', style:'width:100%', oninput:e=>{ sec.key=e.target.value; save(); }}, sec.key);
+      box.append(h('div',{class:'row',style:'align-items:center;gap:10px;flex-wrap:wrap'}, h('b',null,label), h('span',{class:'small muted'},'Fragen'), n, h('span',{class:'small muted'},'Minuten'), mi, clock, start), ans, key);
+      return box;
+    };
+    const mkSelf = (k, label, hint) => h('div',{class:'row',style:'align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line,#ffffff22);padding-top:10px'}, h('b',null,label), h('span',{class:'small muted'},hint), h('input',{type:'number', min:0, max:5, step:0.5, placeholder:'Ø 0–5', value:S[k].sc, style:'width:90px', oninput:e=>{ S[k].sc=e.target.value; save(); }}));
+    const res = h('div',{class:'callout'});
+    const calc = () => {
+      const bands = {}; const lines = [];
+      for (const [k,label] of [['reading','Reading'],['listening','Listening']]){
+        const a = toks(S[k].ans), ky = toks(S[k].key); const n = Math.min(S[k].n||ky.length, ky.length);
+        if (!ky.length){ lines.push(label+': Lösungsschlüssel fehlt.'); continue; }
+        let c=0; const wrong=[]; for (let i=0;i<n;i++){ if ((a[i]||'').toLowerCase()===ky[i].toLowerCase()) c++; else wrong.push(i+1); }
+        bands[k] = pctBand(c/Math.max(1,S[k].n||n));
+        lines.push(label+': '+c+' von '+(S[k].n||n)+' richtig ('+Math.round(100*c/Math.max(1,S[k].n||n))+' %), ≈ Band '+bands[k].toFixed(1)+(wrong.length? ' · falsch: Frage '+wrong.slice(0,40).join(', '):''));
+      }
+      for (const [k,label] of [['writing','Writing'],['speaking','Speaking']]){ const v=parseFloat(S[k].sc); if (!isNaN(v)){ bands[k]=band5(v); lines.push(label+': Ø '+v+' / 5, ≈ Band '+bands[k].toFixed(1)); } else lines.push(label+': Selbstbewertung fehlt.'); }
+      const bs = Object.values(bands); const ov = bs.length===4 ? Math.round(bs.reduce((a,b)=>a+b,0)/4*2)/2 : null;
+      res.replaceChildren(h('b',null,'Auswertung'), ...lines.map(l=>h('div',{class:'small'}, l)), ov!=null ? h('div',{style:'margin-top:6px'}, h('b',null,'Gesamt ≈ Band '+ov.toFixed(1))) : h('div',{class:'small muted'},'Gesamtband, sobald alle vier Teile ausgefüllt sind.'));
+    };
+    wrap.append(h('div',{class:'eyebrow'},'ETS-Test begleiten'), h('p',{class:'small muted'},'Mach den offiziellen ETS-Practice-Test im PDF und nutze hier Timer, Antwortbogen und Auswertung. Die Fragen stehen nur im PDF. Den Lösungsschlüssel tippst du selbst aus dem PDF ein. Writing und Speaking bewertest du selbst nach den ETS-Rastern (Ø 0–5).'),
+      mkSec('reading','Reading'), mkSec('listening','Listening'), mkSelf('writing','Writing','Durchschnitt deiner Selbstbewertung 0–5'), mkSelf('speaking','Speaking','Durchschnitt deiner Selbstbewertung 0–5'),
+      h('div',{class:'row'}, h('button',{class:'btn primary', onclick:calc}, 'Auswerten'), h('button',{class:'btn ghost', onclick:()=>{ if (tick){clearInterval(tick);tick=null;} store.set('ets', null); renderHome(); }}, 'Zurücksetzen')), res);
+    return wrap;
+  }
+
+  /* Vorlese-Werkzeug: reads text the user pastes in (own copy), one time, with male/female voices. No content included. */
+  function readerPanel(){
+    const R = {text:'', acc:'US', def:'W'};
+    const VM = {US:{M:'buttery',W:'rounded'}, GB:{M:'buttery',W:'airy'}, AU:{M:'glassy',W:'airy'}};
+    const ta = h('textarea',{rows:6, style:'width:100%', placeholder:'Text hier einfügen. Bei Gesprächen jede Zeile mit M: oder W: beginnen, zum Beispiel\nW: Hi, can I help you?\nM: Yes, I am looking for the library.', oninput:e=>{ R.text=e.target.value; }});
+    const acc = h('select',{onchange:e=>{ R.acc=e.target.value; }}, h('option',{value:'US'},'Amerikanisch'), h('option',{value:'GB'},'Britisch'), h('option',{value:'AU'},'Australisch'));
+    const def = h('select',{onchange:e=>{ R.def=e.target.value; }}, h('option',{value:'W'},'Frauenstimme'), h('option',{value:'M'},'Männerstimme'));
+    const st = h('span',{class:'small muted'},'');
+    const go = h('button',{class:'btn primary', onclick:()=>{
+      const lines = R.text.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>{ const m=x.match(/^([MW])\s*[:：]\s*(.*)$/i); const g=m?m[1].toUpperCase():R.def; return {text:(m?m[2]:x), voice:VM[R.acc][g]}; }).filter(l=>l.text);
+      if (!lines.length){ toast('Bitte erst einen Text einfügen.'); return; }
+      stopAudio(); st.textContent='Spricht …'; go.disabled=true;
+      play(lines).then(()=>{ st.textContent='Fertig'; }).catch(e=>{ st.textContent=(e&&e.code==='stopped')?'Gestoppt':'Audio nicht möglich'; }).finally(()=>{ go.disabled=false; });
+    }}, 'Einmal vorlesen');
+    const stop = h('button',{class:'btn ghost', onclick:()=>{ stopAudio(); st.textContent='Gestoppt'; go.disabled=false; }}, 'Stopp');
+    return h('div',{class:'panel stack-s'}, h('div',{class:'eyebrow'},'Vorlese-Werkzeug'),
+      h('p',{class:'small muted'},'Füge einen Text ein, den du selbst vorliegen hast, und lass ihn dir einmal vorlesen, wie im Listening. Mit M: und W: am Zeilenanfang sprechen Mann und Frau mit eigenen Stimmen. Der Trainer enthält selbst keine ETS-Texte.'),
+      ta, h('div',{class:'row',style:'align-items:center;gap:10px;flex-wrap:wrap'}, h('span',{class:'small muted'},'Akzent'), acc, h('span',{class:'small muted'},'Zeilen ohne M:/W:'), def, go, stop, st));
   }
 
   function viewTests(){
@@ -366,24 +487,32 @@
       h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es als Paket.')}, 'Pakete ansehen')));
     const hist = store.get('history', []);
     out.push(h('div',{class:'mock-grid'}, MOCKS.map((m,i)=>{
-      const last = hist.slice().reverse().find(x=>x.title && x.title.includes(m.name));
+      const last = hist.slice().reverse().find(x=>x.title && (x.title===m.name || x.title.startsWith(m.name+' ·')));
       const kn = knownInMock(m);
       return h('article',{class:'mock'},
-        h('div',{class:'mock-art', 'aria-hidden':'true'}, h('span',null, m.id)),
+        h('div',{class:'mock-art', 'aria-hidden':'true'}, h('span',null, m.art||m.id)),
         h('div',{class:'mock-body'},
-          h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null,m.name), h('span',{class:'row', style:'gap:6px'}, open ? null : h('span',{class:'pill lock'}, h('span',{svg:IC_LOCK}), 'Paket'), h('span',{class:'pill'}, 'ca. 85 Min'))),
+          h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null,m.name), h('span',{class:'row', style:'gap:6px'}, open ? null : h('span',{class:'pill lock'}, h('span',{svg:IC_LOCK}), 'Paket'), h('span',{class:'pill'}, m.mins||'ca. 85 Min'))),
+          m.note ? h('p',{class:'small muted'}, m.note) : null,
           last && last.overall!=null ? h('p',{class:'small'}, 'Zuletzt: ', h('b',null,'Band '+last.overall.toFixed(1)), h('span',{class:'muted'}, ' · '+new Date(last.date).toLocaleDateString('de-DE'))) : h('p',{class:'small muted'}, 'Noch nicht gemacht.'),
-          kn.length ? h('p',{class:'small', style:'color:var(--warn)'}, kn.length+' Aufgaben kennst du schon aus früheren Übungen.') : h('p',{class:'small', style:'color:var(--good)'}, 'Alle Aufgaben sind für dich neu.'),
+          kn.length ? h('div',{class:'stack-s'}, h('p',{class:'small', style:'color:var(--warn)'}, kn.length+' Aufgaben kennst du schon aus früheren Übungen.'), (SAMPLE && !AI_OFF) ? (()=>{ const b=h('button',{class:'btn small', onclick:async()=>{ b.disabled=true; try{ const n=await refreshMock(m, name=>{ b.textContent='Ersetze '+name+' …'; }); toast(n+' bekannte Aufgaben ersetzt'); renderHome(); }catch(e){ b.disabled=false; b.textContent='Bekannte durch neue ersetzen (KI)'; toast('Ersetzen hat nicht ganz geklappt, klick nochmal für den Rest.'); renderHome(); } }}, 'Bekannte durch neue ersetzen (KI)'); return b; })() : null) : h('p',{class:'small', style:'color:var(--good)'}, 'Alle Aufgaben sind für dich neu.'),
           open ? h('button',{class:'btn primary', onclick:()=>startRun(buildMock(m))}, 'Kompletten Test starten')
                : h('button',{class:'btn primary', onclick:()=>paywall(m.name+' freischalten')}, h('span',{class:'btn-ic', svg:IC_LOCK}), 'Freischalten · Preis folgt'),
           open ? h('div',{class:'mock-parts'}, SECS.map(k=>h('button',{class:'chip-btn sec-'+k, onclick:()=>startRun(buildMock(m,k))}, h('span',{svg:SEC[k].ic}), SEC[k].name)))
                : h('div',{class:'mock-parts'}, SECS.map(k=>h('span',{class:'chip-btn sec-'+k, style:'cursor:default'}, h('span',{svg:SEC[k].ic}), SEC[k].name)))));
     })));
+    { const done = getResults().slice(0,12);
+      if (done.length) out.push(h('div',{class:'panel stack-s'}, h('div',{class:'eyebrow'},'Abgeschlossene Probetests'),
+        done.map(r=>h('div',{class:'row', style:'justify-content:space-between;align-items:center;gap:10px'},
+          h('div',null, h('b',null,r.title), h('div',{class:'small muted'}, new Date(r.finished).toLocaleString('de-DE'))),
+          h('button',{class:'btn small', onclick:()=>openResult(r.id)}, 'Ergebnisse ansehen'))))); }
+    out.push(etsPanel());
+    out.push(readerPanel());
     out.push(h('div',{class:'callout'}, h('b',null,'Tipp: '), 'Plane für einen kompletten Test 85 Minuten ohne Unterbrechung ein und nutze Kopfhörer. Du kannst jederzeit ins Hauptmenü und später fortsetzen.'));
     return out;
   }
 
-  /* What each part looks like in the real test and what each task type trains. */
+  /* What each part looks like in the real test and what each task type trains (from Bandsix). */
   const SEC_INFO = {
     reading: {exam:'50 Fragen · ca. 27–30 Min · adaptiv',
       text:'Reading beginnt mit einem Startblock. Je nachdem, wie gut du dort bist, folgt ein leichterer oder schwererer zweiter Block. Den größten Anteil hat Complete the Words mit rund 30 Lücken, dazu kommen kurze Alltagstexte und ein akademischer Text.',
@@ -412,20 +541,107 @@
     repeat:'Genau hinhören und behalten: Du gibst immer längere Sätze vollständig und mit richtiger Satzmelodie wieder.',
     interview:'Spontan und flüssig sprechen: sofort beginnen, die Antwort gliedern und die Sprechzeit füllen.'
   };
-
-  /* Official scoring information from ETS (TOEFL iBT 2026 Test Specifications and Test Overview),
-     paraphrased in German. Only what ETS states; nothing invented where ETS says nothing. */
+  /* Official ETS criteria (ETS Test Overview 2026, Writing/Speaking scoring guides, score scale update). Only what ETS publishes. */
   const ETS_SEC = {
-    reading: {points:['Jede richtige Antwort zählt 1 Punkt, es gibt keine Teilpunkte.','Adaptiv in zwei Stufen: Dein Ergebnis im ersten Teil entscheidet, ob der zweite Teil leichter oder schwerer wird. Für ein hohes Band musst du in den schwereren Teil kommen.','Das Ergebnis wird als Band von 1 bis 6 in halben Schritten gemeldet.'],
-      none:'Weitere offizielle Kriterien, etwa ob Rechtschreibfehler bei Complete the Words Teilpunkte geben oder ab wie vielen Punkten welches Band erreicht wird, veröffentlicht ETS nicht.'},
-    listening: {points:['Jede richtige Antwort zählt 1 Punkt, es gibt keine Teilpunkte.','Adaptiv in zwei Stufen wie Reading: Der erste Teil entscheidet über die Schwierigkeit des zweiten.','Du hörst jede Aufnahme nur einmal.'],
-      none:'Weitere offizielle Bewertungskriterien gibt es für Listening nicht.'},
-    writing: {points:['Build a Sentence: 1 Punkt pro richtig gebautem Satz.','Write an Email und Academic Discussion: je 0 bis 5 Punkte nach einem offiziellen Raster, bewertet automatisch per KI (Sprachverarbeitung und maschinelles Lernen).','Für die 5 verlangt ETS: Aufgabe voll erfüllt, klar und wirksam formuliert, gut ausgeführt, abwechslungsreicher Satzbau, präzise Wortwahl und fast keine Fehler außer den üblichen Flüchtigkeitsfehlern unter Zeitdruck.'],
-      none:null},
-    speaking: {points:['Jede der 11 Antworten bekommt 0 bis 5 Punkte, bewertet automatisch per KI.','Listen and Repeat: Für die 5 musst du den Satz exakt und vollständig verständlich wiederholen.','Take an Interview: Für die 5 beantwortest du die Frage vollständig, klar und flüssig. Kurze Pausen und Füllwörter wie „um“ sind normal, solange sie das Verständnis nicht stören.'],
-      none:'Konkrete Zahlen, etwa ein Mindest-Sprechtempo oder Grenzwerte für die Aussprache, nennt ETS nicht.'}
+    reading: {how:'Adaptiv in zwei Blöcken: Dein Ergebnis im ersten Block bestimmt, ob der zweite Block leichter oder schwerer ist. Aus deinen Punkten wird ein Band von 1 bis 6 in halben Schritten.',
+      bands:[['Band 5–5,5 (C1)','Du verstehst lange, komplexe Texte, auch Meinungen, die nur angedeutet werden.'],['Band 6 (C2)','Du verstehst ein breites Spektrum langer, komplexer Texte, auch feine Stilunterschiede und unausgesprochene Bedeutung.']]},
+    listening: {how:'Adaptiv in zwei Blöcken wie Reading. Jede Aufnahme läuft nur einmal. Aus deinen Punkten wird ein Band von 1 bis 6 in halben Schritten.',
+      bands:[['Band 5–5,5 (C1)','Du erkennst Haltung, Stimmung und Absicht an Hinweisen und folgst den meisten Vorlesungen und Diskussionen mühelos.'],['Band 6 (C2)','Du ziehst passende Schlüsse, auch wenn etwas nicht ausdrücklich gesagt wird.']]},
+    writing: {how:'E-Mail und Diskussion werden einzeln nach dem offiziellen Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
+      bands:[['Band 5 (C1)','Du nutzt ein breites Spektrum komplexer Satzstrukturen passend und flexibel und kannst auch starken Widerspruch diplomatisch ausdrücken.'],['Band 6 (C2)','Du beherrschst einen breiten Wortschatz sicher, auch idiomatische Wendungen.']]},
+    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird einzeln nach dem offiziellen Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
+      bands:[['Band 5 (C1)','Du sprichst flüssig und spontan, fast mühelos.'],['Band 6 (C2)','Du sprichst auch länger natürlich, mühelos und ohne Stocken.']]}
   };
   const ETS_TYPE = {
+    email:{five:['Alle Punkte der Aufgabe klar und wirksam umgesetzt, gut ausgeführt','Abwechslungsreicher Satzbau, präzise und idiomatische Wortwahl','Durchgehend passende Umgangsformen: Höflichkeit, Ton, Aufbau, wie Bitten oder Kritik formuliert werden','Fast keine Fehler, höchstens Tippfehler, wie sie unter Zeitdruck passieren'],
+      four:'Meist wirksam und gut verständlich, ausreichend ausgeführt, überwiegend passender Ton, wenige Fehler. Laut ETS-Beispiel reichen spürbare Zeitform-Fehler, um von 5 auf 4 zu fallen.'},
+    disc:{five:['Relevanter, sehr klar formulierter Beitrag zur Diskussion','Gut ausgeführt mit Begründungen und/oder Beispielen','Abwechslungsreicher Satzbau, präzise und idiomatische Wortwahl','Fast keine Fehler, höchstens Tippfehler, wie sie unter Zeitdruck passieren'],
+      four:'Relevanter, leicht verständlicher Beitrag, ausreichend ausgeführt, verschiedene Satzstrukturen, wenige Fehler.'},
+    repeat:{five:['Der Satz wird exakt wiederholt','Vollständig verständlich'],
+      four:'Bedeutung getroffen, aber nicht wortgleich: zum Beispiel ein oder zwei kleine Wörter fehlen oder sind anders, ein Wort durch ein verwandtes ersetzt, Zeitform oder Plural falsch, zwei Wörter vertauscht. Selbstkorrektur ist erlaubt.'},
+    interview:{five:['Beantwortet die Frage vollständig, klar und flüssig','Gut ausgeführt und beim Thema','Natürliches Gesprächstempo mit passenden Pausen','Leicht verständlich, Satzmelodie und Betonung tragen die Bedeutung','Korrekte Grammatik und genug Wortschatz für präzise Aussagen'],
+      four:'Beantwortet die Frage, gut ausgeführt, aber eventuell fehlen Verbindungswörter oder Pausen stören den Fluss etwas. Natürliche Füller wie „um“ kosten laut ETS-Beispielen keine Punkte, solange sie den Inhalt nicht stören.'}
+  };
+  function etsSecPanel(sk){
+    const E = ETS_SEC[sk];
+    return h('div',{class:'ets-crit'},
+      h('div',{class:'ets-head'}, h('span',{class:'ets-badge'},'Offiziell von ETS'), h('b',null,'So wird '+SEC[sk].name+' bewertet')),
+      h('p',null, E.how),
+      h('div',{class:'ets-bands'}, E.bands.map(([b,t])=>h('div',{class:'ets-band'}, h('small',null,b), h('span',null,t)))));
+  }
+  function etsTypeBlock(t){
+    const C = ETS_TYPE[t]; if (!C) return null;
+    return h('details',{class:'ets-type'}, h('summary',null,'ETS-Raster: so bekommst du 5 von 5'),
+      h('ul',null, C.five.map(x=>h('li',null,x))),
+      h('p',{class:'small muted'}, h('b',null,'4 von 5: '), C.four));
+  }
+  /* Phrase kits (training only): high-level phrases, sentence starters and tips. Click inserts into the text. */
+  const PHRASES = {
+    email:{title:'Formulierungshilfe E-Mail', groups:[
+      ['Einstieg', ['I am writing regarding …','I am reaching out about …','I hope this message finds you well.','Thank you for your prompt reply about …','Following up on our conversation last week, …']],
+      ['Problem schildern', ['Unfortunately, it appears that …','I was surprised to find that …','This has caused some difficulty, as …','To make matters worse, …','As a result, I am currently unable to …']],
+      ['Bitten und Fragen', ['Would it be possible to …?','I would be grateful if you could …','Could you kindly let me know …?','I was wondering whether …','Would you mind clarifying …?']],
+      ['Vorschläge', ['One possible solution would be to …','Perhaps we could …','If it is convenient for you, I could …','Alternatively, …','I would be happy to … if that helps.']],
+      ['Entschuldigen und abfedern', ['I apologize for any inconvenience this may cause.','I completely understand that …','I realize this is short notice, but …','I appreciate your understanding.']],
+      ['Abschluss', ['Thank you in advance for your help.','I look forward to hearing from you.','Please let me know if you need any further information.','Best regards,','Kind regards,']]],
+      tips:['Jeden der drei Aufgabenpunkte in einem eigenen Absatz abarbeiten und ausführen, mit Grund oder Detail.','Ton an den Empfänger anpassen: Professorin förmlich, Mitstudierende freundlich-locker.','Bitten indirekt formulieren (Would it be possible …) statt direkt (Give me …).','Satzanfänge variieren, nicht jeder Absatz mit „I“.','Am Ende kurz Zeit- und Tippfehler prüfen, dafür 30 Sekunden einplanen.']},
+    disc:{title:'Formulierungshilfe Diskussion', groups:[
+      ['Position beziehen', ['In my view, …','I would argue that …','From my perspective, the stronger option is …','I am inclined to agree with … because …','While both options have merit, I believe …']],
+      ['Auf Beiträge eingehen', ['I agree with {A} that …','{B} raises a valid point about …','Building on {A}\'s argument, …','Unlike {B}, I think …','Although {B} is right that …, …']],
+      ['Begründen und Beispiel', ['The main reason is that …','This is particularly true when …','For instance, …','A good example of this is …','Studies have shown that …','In my own experience, …']],
+      ['Gegenargument einräumen', ['Admittedly, …','Some might argue that …, but …','It is true that …; nevertheless, …','That said, …']],
+      ['Abschließen', ['Overall, …','For these reasons, …','Ultimately, …','This is why I believe …']]],
+      tips:['Effektive Antworten haben laut ETS mindestens 100 Wörter, gut sind 120 bis 150.','Klare Position im ersten Satz.','Auf einen Beitrag mit Namen eingehen, dann ein neues Argument bringen, das noch niemand genannt hat.','Argument mit einem konkreten Beispiel oder einer Folge stützen.','Mit einem kurzen Schlusssatz enden, der die Position bestätigt.']},
+    interview:{title:'Formulierungshilfe Interview', groups:[
+      ['Sofort einsteigen', ['That\'s an interesting question. I\'d say …','Honestly, I think …','For me, it really depends on …, but generally …','I\'ve actually thought about this quite a bit.']],
+      ['Gliedern', ['There are two main reasons. First, … Second, …','On the one hand, … On the other hand, …','What I mean is …','The main thing for me is …']],
+      ['Beispiel bringen', ['For example, last year I …','A good example would be …','I remember when …','To give you an idea, …']],
+      ['Abrunden', ['So overall, I\'d say …','That\'s why I believe …','In the end, …','So yes, that\'s my main point.']]],
+      tips:['Sofort anfangen: Start nach höchstens 1 bis 2 Sekunden.','Die 45 Sekunden füllen: Antwort, Grund, Beispiel, kurzer Schluss.','Natürliche Füller wie „um“ sind laut ETS-Beispielen okay, lange Pausen nicht.','Phrasen nur als Einstieg nutzen. Auswendig gelernte Antworten bewertet ETS schlecht.']}
+  };
+  PHRASES.repeat = {title:'Tipps zum Nachsprechen', groups:[], tips:['Auf Sinneinheiten hören, nicht Wort für Wort.','Satzmelodie und Betonung nachahmen.','Lieber vollständig als schnell. Für eine 5 muss der Satz exakt stimmen.','Kleine Wörter wie the, to oder has been nicht verschlucken. Sie zählen mit.']};
+  PHRASES.bas = {title:'Tipps zum Satzbau', groups:[['Muster', ['Do you know where the library is?','Could you tell me when the class starts?','I wonder whether she has finished.','Never have I seen such a crowd.','Had I known, I would have come.']]], tips:['Zuerst Subjekt und Verb finden.','Direkte Frage: Hilfsverb nach vorne.','Indirekte Frage (Do you know where …): danach normale Wortstellung, kein Hilfsverb vorne.','Nach Never, Rarely, Only after oder Not only folgt Inversion (Hilfsverb vor Subjekt).','Eine Wortgruppe bleibt meistens übrig.']};
+  function helperBlock(type){
+    const K = PHRASES[type]; if (!K) return null;
+    const insert = type==='email' || type==='disc';
+    const it = byId(type, curUnit().id); const A = it && it.posts ? it.posts[0].name : '[Name]', B = it && it.posts ? it.posts[1].name : '[Name]';
+    let open = window.innerWidth > 1000; try { const v = sessionStorage.getItem('bandsix.helper'); if (v) open = v==='1'; } catch(e){}
+    const det = h('details',{class:'helper', open: open ? '' : null, ontoggle:()=>{ try{ sessionStorage.setItem('bandsix.helper', det.open?'1':'0'); }catch(e){} }},
+      h('summary',null, h('span',{class:'helper-ic','aria-hidden':'true'}, '✦'), ({email:'Redemittel für die E-Mail', disc:'Redemittel für die Diskussion', interview:'Redemittel für das Interview'}[type] || K.title)),
+      h('div',{class:'helper-body'},
+        insert ? h('p',{class:'small muted'}, 'Antippen fügt die Wendung an der Cursorposition ein.') : null,
+        K.groups.map(([g,list])=>h('div',{class:'helper-group'}, h('b',null,g),
+          h('div',{class:'helper-list'}, list.map(x=>{ const t=x.replace(/\{A\}/g,A).replace(/\{B\}/g,B); return insert ? h('button',{class:'phrase', type:'button', onclick:()=>insertAtCursor(APP.querySelector('textarea'), t)}, t) : h('span',{class:'phrase static'}, t); })))),
+        h('div',{class:'helper-group'}, h('b',null,'Tipps'), h('ul',null, K.tips.map(t=>h('li',null,t))))));
+    return det;
+  }
+  function insertAtCursor(ta, txt){
+    if (!ta) return; const st = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? ta.value.length;
+    const before = ta.value.slice(0,st), after = ta.value.slice(en);
+    const pad = before && !/\s$/.test(before) ? ' ' : '';
+    const t = txt.includes('…') ? txt.split('…')[0] : txt+' ';
+    ta.value = before+pad+t+after; const pos = (before+pad+t).length; ta.focus(); ta.setSelectionRange(pos,pos);
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function phraseKit(type, menu){
+    const K0 = PHRASES[type]; if (!K0) return null;
+    const it = !menu && VIEW==='run' && RUN && byId(type, curUnit().id); const A = it && it.posts ? it.posts[0].name : '[Name]', B = it && it.posts ? it.posts[1].name : '[Name]';
+    const K = Object.assign({}, K0, {groups: K0.groups.map(([g,l])=>[g, l.map(x=>x.replace(/\{A\}/g,A).replace(/\{B\}/g,B))])});
+    const ta = () => APP.querySelector('textarea');
+    return h('aside',{class:'phrase-kit'},
+      h('div',{class:'pk-head'}, h('span',{class:'ets-badge'},'Hilfsblock'), h('b',null,K.title)),
+      menu ? h('p',{class:'small muted'}, 'Zum Einprägen vor dem Üben. In der Aufgabe steht der Block neben dem Schreibfeld, dort fügt ein Klick die Wendung ein.') : type!=='interview' ? h('p',{class:'small muted'}, 'Klick auf eine Wendung fügt sie an der Cursorposition ein. Im echten Test gibt es keine Hilfe, also mit der Zeit weglassen.') : h('p',{class:'small muted'}, 'Zum Anschauen vor dem Sprechen. Im echten Test gibt es keine Hilfe.'),
+      K.groups.map(([g,list])=>h('div',{class:'pk-group'}, h('small',null,g), h('div',{class:'pk-chips'}, list.map(x=> (type!=='interview' && !menu)
+        ? h('button',{class:'pk-chip', type:'button', onclick:()=>insertAtCursor(ta(), x)}, x)
+        : h('span',{class:'pk-chip static'}, x))))),
+      h('div',{class:'pk-group'}, h('small',null,'Tipps'), h('ul',null, K.tips.map(t=>h('li',null,t)))));
+  }
+  let TRAIN_SEC = 'all';
+  try { const v = sessionStorage.getItem('bandsix.trainsec'); if (v==='all' || SECS.includes(v)) TRAIN_SEC = v; } catch(e){}
+  function setTrainSec(v){ TRAIN_SEC = v; try { sessionStorage.setItem('bandsix.trainsec', v); } catch(e){} }
+
+  /* Short official scoring note for the auto-scored types (ETS Test Specifications 2026, paraphrased). */
+  const ETS_POINTS = {
     cw:'ETS misst Rechtschreibung und Wortformen: Du ergänzt vorhersehbare Lücken korrekt. 1 Punkt pro Lücke.',
     daily:'ETS misst, ob du Alltagstexte, Listen und Tabellen sowie knappe Notizsprache verstehst. 1 Punkt pro Frage.',
     acad:'ETS misst Hauptidee, Details, Schlussfolgerungen, Wortbedeutung im Kontext und Textaufbau. Vorwissen ist nicht nötig. 1 Punkt pro Frage.',
@@ -433,44 +649,30 @@
     lconv:'ETS misst Hauptidee, Details, Schlussfolgerungen, Absicht der Sprecher und was als Nächstes passiert. 1 Punkt pro Frage.',
     lann:'ETS misst Hauptidee, Details und ob du vorhersagen kannst, was die Zuhörer tun sollen. 1 Punkt pro Frage.',
     ltalk:'ETS misst Haupt- und Nebenideen, Schlussfolgerungen und den Aufbau des Vortrags. 1 Punkt pro Frage.',
-    bas:'ETS misst, ob du Satzstrukturen sicher beherrschst. 1 Punkt pro Satz, ein offizielles Raster gibt es nicht.',
-    email:'0 bis 5 Punkte. Für eine hohe Note verlangt ETS: Das Ziel der E-Mail wird erreicht und die Höflichkeitsregeln stimmen, der Text ist ausreichend ausgeführt, klar und zusammenhängend, Grammatik und Wortschatz sind vielfältig und korrekt, Rechtschreibung, Zeichensetzung und Großschreibung stimmen.',
-    disc:'0 bis 5 Punkte. Für eine hohe Note verlangt ETS: eine klare Position mit gut ausgeführtem Argument, Bezug auf die anderen Beiträge, ausreichend begründet, klar und zusammenhängend, korrekte und vielfältige Sprache. Laut ETS hat eine wirksame Antwort mindestens 100 Wörter.',
-    repeat:'0 bis 5 Punkte pro Satz. ETS bewertet, wie genau du wiederholst und wie verständlich du sprichst. Die 5 gibt es nur für eine exakte Wiederholung. Wer nur die Bedeutung trifft, bekommt weniger.',
-    interview:'0 bis 5 Punkte pro Frage. ETS bewertet: passende, zusammenhängende Ausführung, ein gutes Gesprächstempo, verständliche Aussprache mit natürlichem Rhythmus und natürlicher Satzmelodie, vielfältiger und korrekter Wortschatz und Satzbau.'
+    bas:'ETS misst, ob du Satzstrukturen sicher beherrschst. 1 Punkt pro Satz, ein offizielles Raster gibt es nicht.'
   };
-  function etsPanel(sk){
-    const E = ETS_SEC[sk];
-    return h('details',{class:'ets-panel'},
-      h('summary',null, h('span',{class:'ets-badge'}, 'ETS'), h('span',null, 'So bewertet ETS '+SEC[sk].name), h('span',{class:'ets-more muted small'}, 'offizielle Kriterien')),
-      h('div',{class:'ets-body'},
-        h('ul',null, E.points.map(x=>h('li',null,x))),
-        E.none ? h('p',{class:'small muted'}, E.none) : null,
-        h('p',{class:'small muted'}, 'Quelle: ETS, TOEFL iBT Test Specifications und Test Overview für das Format ab 2026, sinngemäß übersetzt. Das Gesamtband ist der Durchschnitt der vier Teil-Bänder.')));
-  }
-  let TRAIN_SEC = 'all';
-  try { const v = sessionStorage.getItem('bandsix.trainsec'); if (v==='all' || SECS.includes(v)) TRAIN_SEC = v; } catch(e){}
-  function setTrainSec(v){ TRAIN_SEC = v; try { sessionStorage.setItem('bandsix.trainsec', v); } catch(e){} }
-
   function typeCard(t){
-    const T=TYPES[t], sk=T.sec; const done = store.get('done', {}); const st = store.get('stats', {})[t];
-    const all = trainPool(t); const free = freePool(t); const nDone = free.filter(x=>done[t+':'+x.id]).length;
-    const locked = all.length - free.length;
+    const T=TYPES[t], sk=T.sec; const done = store.get('done', {}); const st = trainAcc(t);
+    const pool = freePool(t); const nDone = pool.filter(x=>done[t+':'+x.id]).length;
+    const locked = trainPool(t).length - pool.length;
     const canGen = GEN[t] && SAMPLE && !AI_OFF;
-    const genBtn = canGen ? h('button',{class:'btn small ghost', title:'Neue Aufgaben von der KI schreiben lassen', onclick:async()=>{ genBtn.disabled=true; genBtn.textContent='Erzeuge …'; try{ const ids=await generate(t); toast(ids.length+' neue KI-Aufgaben erstellt'); startRun(buildTrain(t, ids)); }catch(e){ genBtn.disabled=false; genBtn.textContent='+ Neue (KI)'; toast('Erzeugen hat nicht geklappt, bitte nochmal versuchen.'); } }}, '+ Neue (KI)') : null;
+    const genBtn = canGen ? h('button',{class:'btn small ghost', title:'Neue Aufgaben von der KI schreiben lassen', onclick:async()=>{ genBtn.disabled=true; genBtn.textContent='Erzeuge …'; try{ const ids=await generate(t); toast(ids.length+' neue KI-Aufgaben erstellt'); renderHome(); }catch(e){ genBtn.disabled=false; genBtn.textContent='+ Neue (KI)'; toast('Erzeugen hat nicht geklappt, bitte nochmal versuchen.'); } }}, '+ Neue (KI)') : null;
     return h('article',{class:'tcard tcard-xl sec-'+sk},
       h('div',{class:'tcard-head'}, h('span',{class:'tcard-ic', svg:SEC[sk].ic}),
         h('span',{class:'row', style:'gap:6px'},
-          st && st.t ? h('span',{class:'pill '+(st.c/st.t>=.85?'good':st.c/st.t>=.7?'warn':'bad')}, Math.round(st.c/st.t*100)+' %') : null,
-          h('span',{class:'pill free'}, free.length+' gratis'))),
+          st && st.t ? h('span',{class:'pill '+(st.c/st.t>=.85?'good':st.c/st.t>=.7?'warn':'bad')}, Math.round(st.c/st.t*100)+' % richtig') : null,
+          (()=>{ const sa = ['email','disc','interview','repeat'].includes(t) ? subjAvg(t) : null; return sa ? h('span',{class:'pill '+(sa.avg>=4.5?'good':sa.avg>=3.5?'warn':'bad'), title:'Durchschnitt deiner letzten Bewertung je Aufgabe ('+sa.n+' bewertet)'}, 'Ø '+sa.avg.toFixed(1).replace('.',',')+' / 5 · ≈ Band '+pctBand(sa.avg/5).toFixed(1)) : null; })(),
+          h('span',{class:'pill free'}, pool.length+(locked ? ' gratis' : ' Aufgaben')))),
       h('h3',null, T.name),
       h('div',{class:'tcard-txt'},
         h('div',null, h('b',null,'So läuft es'), h('p',null, T.de)),
         h('div',null, h('b',null,'Das trainierst du'), h('p',null, TRAINS[t]||'')),
-        ETS_TYPE[t] ? h('div',{class:'tcard-ets'}, h('b',null,'Offizielle Bewertung (ETS)'), h('p',null, ETS_TYPE[t])) : null),
+        ETS_POINTS[t] ? h('div',{class:'tcard-ets'}, h('b',null,'Offizielle Bewertung (ETS)'), h('p',null, ETS_POINTS[t])) : null),
+      etsTypeBlock(t),
+      PHRASES[t] ? h('details',{class:'ets-type pk-menu'}, h('summary',null,'Formulierungshilfe und Tipps'), phraseKit(t, true)) : null,
       h('div',{class:'tcard-foot'},
-        h('div',{class:'meter'}, h('i',{style:'width:'+(free.length? nDone/free.length*100:0)+'%'})),
-        h('span',{class:'small muted'}, nDone+' / '+free.length+' erledigt')),
+        h('div',{class:'meter'}, h('i',{style:'width:'+(pool.length? nDone/pool.length*100:0)+'%'})),
+        h('span',{class:'small muted'}, nDone+' / '+pool.length+' erledigt')),
       locked ? h('button',{class:'lock-note', onclick:()=>paywall('Mehr Aufgaben für '+T.name)}, h('span',{svg:IC_LOCK}), (locked===1?'1 weitere Aufgabe im Paket':locked+' weitere Aufgaben im Paket')) : null,
       h('div',{class:'row'}, h('button',{class:'btn small primary', onclick:()=>startRun(buildTrain(t))}, 'Üben'), h('button',{class:'btn small', onclick:()=>renderType(t)}, 'Aufgaben'), genBtn));
   }
@@ -499,7 +701,7 @@
           h('div',{class:'tsec-side'},
             h('div',{class:'tsec-fact'}, h('small',null,'In der Prüfung'), h('b',null, I.exam)),
             h('div',{class:'tsec-fact'}, h('small',null,'Tipp'), h('span',null, I.tip)))),
-        etsPanel(sk),
+        etsSecPanel(sk),
         h('div',{class:'type-grid type-grid-xl'}, types.map(typeCard))));
     }
     if (TRAIN_SEC!=='all'){
@@ -511,9 +713,50 @@
     return out;
   }
 
+  function subjAvg(t){
+    const latest = {}; for (const a of store.get('attempts', [])) if (a.type===t && attScore(a)!=null && (!latest[a.id] || a.date>latest[a.id].date)) latest[a.id]=a;
+    const v = Object.values(latest).map(attScore); if (!v.length) return null;
+    return {avg: v.reduce((p,q)=>p+q,0)/v.length, n: v.length};
+  }
+  function attScore(a){
+    if (a.score!=null) return a.score;
+    if (a.type==='repeat' && a.resp && Array.isArray(a.resp.sc)){ const xs=a.resp.sc.filter(x=>x!=null); if (xs.length) return xs.reduce((p,q)=>p+q,0)/xs.length; }
+    return null;
+  }
+  function subjProgress(){
+    const TYPES_S = ['email','disc','repeat','interview'];
+    const atts = store.get('attempts', []).filter(a=>TYPES_S.includes(a.type) && (attScore(a)!=null || (a.resp && (wordCount(a.resp.text)>0 || (a.resp.tx||[]).some(Boolean)))));
+    const wrap = h('div',{class:'stack'});
+    if (!atts.length){ wrap.append(h('div',{class:'panel'}, h('p',{class:'muted'},'Noch keine Writing- oder Speaking-Versuche gespeichert.'))); return wrap; }
+    const rows = TYPES_S.map(t=>{
+      const list = atts.filter(a=>a.type===t); if (!list.length) return null;
+      const scored = list.map(attScore).filter(v=>v!=null);
+      const avg = scored.length ? scored.reduce((p,q)=>p+q,0)/scored.length : null;
+      const ids = new Set(list.map(a=>a.id));
+      const last = Math.max(...list.map(a=>a.date));
+      return h('tr',null, h('td',null, TYPES[t].name), h('td',null, list.length+' Versuche · '+ids.size+' Aufgaben'), h('td',null, scored.length+' bewertet'),
+        h('td',null, avg!=null ? h('span',{class:'pill '+(avg>=4.5?'good':avg>=3.5?'warn':'bad')}, avg.toFixed(1)+' / 5 · ≈ Band '+pctBand(avg/5).toFixed(1)) : h('span',{class:'muted'},'–')),
+        h('td',{class:'small muted'}, new Date(last).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})));
+    }).filter(Boolean);
+    wrap.append(h('div',{class:'panel tbl-wrap item-list'}, h('table',null,
+      h('thead',null,h('tr',null, ['Aufgabentyp','Gemacht','Bewertet','Ø Note','Zuletzt'].map(x=>h('th',null,x)))), h('tbody',null, rows))));
+    const recent = atts.slice().sort((a,b)=>b.date-a.date).slice(0,12);
+    wrap.append(h('div',{class:'panel tbl-wrap item-list'}, h('b',null,'Letzte Versuche'), h('table',null, h('tbody',null, recent.map(a=>{
+      const it = byId(a.type,a.id); const sc = attScore(a);
+      return h('tr',null, h('td',{class:'small muted'}, new Date(a.date).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})),
+        h('td',null, TYPES[a.type].name+(it? ': '+itemLabel(a.type,it):'')),
+        h('td',null, sc!=null ? h('span',{class:'pill'}, (Math.round(sc*10)/10)+' / 5') : h('span',{class:'pill warn'}, a.draft?'nicht abgeschlossen':'nicht bewertet')),
+        h('td',{style:'text-align:right'}, h('button',{class:'btn small ghost', onclick:()=>{ const list=attemptsFor(a.type,a.id); renderAttempt(a.type,a.id, Math.max(0,list.findIndex(x=>x.key===a.key))); }}, 'Ansehen')));
+    })))));
+    return wrap;
+  }
   function viewProgress(){
     const out = [sectionTitle('Fortschritt', 'Wo du Punkte verlierst', 'Gezählt werden Probetests und Trainingsaufgaben, bei denen du „Antwort prüfen“ geklickt hast.')];
     out.push(progressPanel());
+    out.push(sectionTitle(null, 'Writing und Speaking', 'Alle gespeicherten Versuche mit Note 0 bis 5. Listen and Repeat zählt den Durchschnitt deiner Satznoten.'));
+    out.push(subjProgress());
+    out.push(sectionTitle(null, 'Wiederkehrende Fehler in Writing und Speaking'));
+    out.push(patternsPanel());
     const hist = store.get('history', []);
     if (hist.length){
       out.push(sectionTitle(null, 'Verlauf der Probetests'));
@@ -552,10 +795,10 @@
 
   function viewMore(){
     const out = [sectionTitle('Mehr', 'Einstellungen und Infos')];
-    let cur = 'dark'; try { cur = localStorage.getItem('bandsix.theme') || 'dark'; } catch(e){}
-    const themeBtn = (val, label) => h('button',{class:'seg-btn'+(cur===val?' on':''), 'aria-pressed':String(cur===val), onclick:()=>{ try{ localStorage.setItem('bandsix.theme', val); }catch(e){} window.dispatchEvent(new Event('bandsix:theme')); renderHome(); }}, label);
+    let cur = 'light'; try { cur = localStorage.getItem('bandsix.look') || 'light'; } catch(e){}
+    const themeBtn = (val, label) => h('button',{class:'seg-btn'+(cur===val?' on':''), 'aria-pressed':String(cur===val), onclick:()=>{ try{ localStorage.setItem('bandsix.look', val); }catch(e){} window.dispatchEvent(new Event('bandsix:theme')); renderHome(); }}, label);
     out.push(sectionTitle(null, 'Darstellung'));
-    out.push(h('div',{class:'panel row'}, h('div',{class:'seg'}, themeBtn('dark','Dunkel'), themeBtn('light','Hell')), h('span',{class:'small muted'}, 'Gilt nur für diesen Browser.')));
+    out.push(h('div',{class:'panel row'}, h('div',{class:'seg'}, themeBtn('light','Hell'), themeBtn('dark','Dunkel')), h('span',{class:'small muted'}, 'Gilt nur für diesen Browser.')));
     out.push(sectionTitle(null, 'Beta-Zugang', unlocked() ? 'Alles ist freigeschaltet: Probetests und alle Aufgaben.' : 'Mit einem Beta-Code schaltest du Probetests und alle Aufgaben frei.'));
     if (unlocked()) out.push(h('div',{class:'panel row'}, h('span',{class:'pill good'}, 'Freigeschaltet'), h('span',{style:'flex:1'}), h('button',{class:'btn ghost', onclick:()=>{ try{ localStorage.removeItem('bandsix.unlock'); }catch(e){} renderHome(); }}, 'Gratis-Ansicht testen')));
     else {
@@ -575,6 +818,15 @@
       for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
       location.reload(); }}, 'Fortschritt zurücksetzen');
     out.push(h('div',{class:'panel row'}, h('button',{class:'btn primary', onclick:exportData}, 'Fortschritt exportieren'), h('button',{class:'btn', onclick:()=>file.click()}, 'Sicherung einlesen'), file, h('span',{class:'spacer', style:'flex:1'}), reset));
+    out.push(sectionTitle(null, 'Offizielle ETS-Materialien (kostenlos)'));
+    const L = (t, u, d) => h('a',{class:'panel', href:u, target:'_blank', rel:'noopener', style:'display:block;text-decoration:none;color:inherit'}, h('b',null,t), h('div',{class:'small muted'}, d));
+    out.push(h('div',{class:'stack-s'},
+      L('Full-Length Practice Test 1 (PDF)', 'https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-1.pdf', 'Kompletter offizieller Übungstest von ETS. Mach ihn am Stück mit Stoppuhr, die Lösungen stehen im PDF.'),
+      L('Test Prep Planner und Sampler-Test', 'https://ets.org/toefl/ibt/prepare', 'Kostenloser 8-Wochen-Lernplan und Sampler. Auf der Seite von ETS nach „Test Prep Planner“ und „sampler“ suchen.'),
+      L('Kostenlose Online-Übung (2023)', 'https://rt.ets.org/toeflsvr/tpServerRoot/wb/toeflFreePractice2023/start.html', 'Offizielle Online-Übung von ETS, vermutlich noch im alten Format.'),
+      L('Kostenlose Listening-Übung', 'https://www.ets.org/s/toefl/free-practice/listening.html', 'Offizielle Hörübung von ETS, vermutlich noch im alten Format.'),
+      L('Webinare von ETS', 'https://www.ets.org/toefl/test-takers/ibt/prepare/webinar.html', 'Ob und wie viel kostenlos ist, steht nicht auf der Seite.')));
+    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Tipp: Mach den ETS-Test unter Testbedingungen, werte ihn mit den Bandtabellen auf der Startseite aus und übe die Schwächen danach gezielt hier im Training. Die ETS-Inhalte sind urheberrechtlich geschützt und deshalb nur verlinkt.'));
     out.push(sectionTitle(null, 'Format und Scoring'));
     out.push(formatPanel());
     out.push(h('div',{class:'callout', style:'margin-top:24px'}, 'Format, Fragenzahlen, Zeiten und Bewertungsraster folgen der veröffentlichten Testspezifikation 2026. Die Aufgaben sind eigene Übungsinhalte, keine ETS-Fragen. Die Bänder sind Schätzungen, eine offizielle Umrechnungstabelle gibt es nicht. Ohne KI-Bewertung schätzt du Writing und Speaking selbst anhand des Rasters ein.'));
@@ -585,7 +837,9 @@
   const VIEWS = {start:viewStart, tests:viewTests, training:viewTraining, progress:viewProgress, more:viewMore};
   renderHome = function(){
     VIEW='home'; renderBar(); APP.replaceChildren();
-    APP.append(h('div',{class:'view view-'+TAB}, VIEWS[TAB]()));
+    const v = VIEWS[TAB]();
+    if (TAB!=='start'){ const rb = resumeBar(); if (rb) v.unshift(rb); }
+    APP.append(h('div',{class:'view view-'+TAB}, v));
   };
 
   /* ---------- inner views: same visual language as the landing page ---------- */
@@ -602,59 +856,6 @@
         opts.actions || null),
       opts.big!=null ? h('div',{class:'stage-big'}, h('b',null,opts.big), opts.bigSub? h('small',null,opts.bigSub):null) : null,
       opts.right || null);
-  }
-
-
-  /* ---------- helper block next to Writing and Speaking tasks (training only) ---------- */
-  const HELP = {
-    email:{title:'Redemittel für die E-Mail', insert:true, groups:[
-      ['Einstieg', ['Dear Professor Miller,','I hope this email finds you well.','I am writing to ask whether …','I am reaching out regarding …','Thank you for getting back to me so quickly.']],
-      ['Anliegen und Bitten', ['Would it be possible to …?','I would really appreciate it if you could …','Could you let me know whether …?','I was wondering if you might be able to …']],
-      ['Erklären und begründen', ['To give you some context, …','The main reason is that …','Unfortunately, …','As a result, …']],
-      ['Vorschläge', ['One option might be to …','Alternatively, we could …','If it suits you, I would be happy to …']],
-      ['Abschluss', ['Thank you in advance for your help.','Please let me know if you need any further information.','I look forward to hearing from you.','Best regards,','Kind regards,']]],
-      tips:['Jeden der drei Punkte aus der Aufgabe in einem eigenen kurzen Absatz abhaken.','Ton an den Empfänger anpassen: Professorin formell, Mitbewohner locker.','Rund 120 bis 180 Wörter reichen. Die letzte Minute zum Korrekturlesen nutzen.']},
-    disc:{title:'Redemittel für die Diskussion', insert:true, groups:[
-      ['Position beziehen', ['In my view, …','I firmly believe that …','While both sides raise valid points, I would argue that …','From my perspective, the most compelling argument is …']],
-      ['Auf Beiträge eingehen', ['I agree with [Name] that …, but …','[Name] makes an interesting point about …; however, …','Building on [Name]’s idea, …','Unlike [Name], I think …']],
-      ['Begründen', ['The main reason is that …','This matters because …','A factor that is often overlooked is …','What is more, …']],
-      ['Beispiel', ['For instance, …','A good example of this is …','In my own experience, …']],
-      ['Abschluss', ['All things considered, …','Ultimately, …','For these reasons, I believe …']]],
-      tips:['Position gleich im ersten Satz nennen.','Einen der beiden Beiträge mit Namen aufgreifen.','Ein neues Argument bringen, das noch niemand genannt hat, und es mit einem konkreten Beispiel stützen.','Mindestens 100 Wörter.']},
-    interview:{title:'Redemittel für das Interview', insert:false, groups:[
-      ['Sofort einsteigen', ['That’s a great question. I’d say …','Honestly, I think …','For me personally, …']],
-      ['Gliedern', ['There are two main reasons. First, … Second, …','On the one hand, … On the other hand, …','The biggest advantage is …']],
-      ['Beispiel', ['For example, last semester I …','I remember when …','A good example from my own life is …']],
-      ['Kurz Zeit gewinnen', ['Let me think about that for a second.','That’s something I’ve thought about quite a bit.']],
-      ['Abrunden', ['So overall, I’d say …','That’s why I believe …']]],
-      tips:['Sofort anfangen, es gibt keine Vorbereitungszeit.','Aufbau: Antwort, Grund, Beispiel, Fazit.','Die 45 Sekunden nutzen. Kurze Füllwörter sind normal, lange Pausen vermeiden.']},
-    repeat:{title:'Tipps zum Nachsprechen', insert:false, groups:[],
-      tips:['Auf Sinneinheiten hören, nicht Wort für Wort.','Satzmelodie und Betonung nachahmen.','Lieber vollständig als schnell.','Kleine Wörter wie the, to oder has been nicht verschlucken. Sie zählen mit.']},
-    bas:{title:'Tipps zum Satzbau', insert:false, groups:[
-      ['Muster', ['Do you know where the library is?','Could you tell me when the class starts?','I wonder whether she has finished.']]],
-      tips:['Zuerst Subjekt und Verb finden.','Direkte Frage: Hilfsverb nach vorne.','Indirekte Frage (Do you know where …): danach normale Wortstellung, kein Hilfsverb vorne.','Eine Wortgruppe kann übrig bleiben.']}
-  };
-  function insertPhrase(main, text){
-    const ta = main.querySelector('textarea'); if (!ta) return;
-    const st = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? ta.value.length;
-    const before = ta.value.slice(0, st), after = ta.value.slice(en);
-    const clean = text.replace(/ …\??$/,' ').replace(/…/g,'');
-    const sep = before && !/[\s\n]$/.test(before) ? ' ' : '';
-    ta.value = before + sep + clean + after;
-    const pos = (before + sep + clean).length; ta.focus(); ta.setSelectionRange(pos, pos);
-    ta.dispatchEvent(new Event('input', {bubbles:true}));
-  }
-  function helperBlock(type, main){
-    const H = HELP[type]; if (!H) return null;
-    let open = window.innerWidth > 1000; try { const v = sessionStorage.getItem('bandsix.helper'); if (v) open = v==='1'; } catch(e){}
-    const det = h('details',{class:'helper', open: open ? '' : null, ontoggle:()=>{ try{ sessionStorage.setItem('bandsix.helper', det.open?'1':'0'); }catch(e){} }},
-      h('summary',null, h('span',{class:'helper-ic', 'aria-hidden':'true'}, '✦'), H.title),
-      h('div',{class:'helper-body'},
-        H.insert ? h('p',{class:'small muted'}, 'Antippen fügt die Wendung an der Cursorposition ein.') : null,
-        H.groups.map(([g, list])=>h('div',{class:'helper-group'}, h('b',null,g),
-          h('div',{class:'helper-list'}, list.map(t => H.insert ? h('button',{class:'phrase', type:'button', onclick:()=>insertPhrase(main, t)}, t) : h('span',{class:'phrase static'}, t))))),
-        h('div',{class:'helper-group'}, h('b',null,'Tipps'), h('ul',null, H.tips.map(t=>h('li',null,t))))));
-    return det;
   }
 
   const origRenderUnit = renderUnit;
@@ -677,12 +878,19 @@
         h('div',{class:'howto-ic', 'aria-hidden':'true'}, 'i'),
         h('div',{class:'howto-body'}, h('b',null,'So funktioniert es'), h('p',null, intro.map(n=>n.textContent).join('').trim()), tips ? h('ul',null, [...tips.children].map(li=>h('li',null, li.textContent))) : null));
     }
+    if (RUN.mode==='train' && (u.type==='email'||u.type==='disc')){
+      const r = curResp(); const slot = h('div',{class:'panel stack-s task-eval'});
+      const show = () => { slot.replaceChildren(h('b',null,'Bewertung dieser Aufgabe'), scoringBlock(u.type, u, r, ()=>{}), taskDoneRow()); };
+      const go = h('button',{class:'btn primary', onclick:()=>{ if (!wordCount(r.text)) return toast('Schreib zuerst deinen Text.'); saveRun(true); show(); if (!r.ai && r.score==null) autoAI(slot); }}, 'Fertig, jetzt bewerten');
+      if (r.ai || r.score!=null) show(); else slot.append(h('div',{class:'row', style:'justify-content:space-between'}, h('span',{class:'small muted'}, 'Bewerte diese Aufgabe sofort und entscheide dann, ob du weitermachst.'), go));
+      const col = wrap.querySelector('.split > :last-child'); if (col) col.append(slot); else wrap.append(slot);
+    }
+    const crit = etsTypeBlock(u.type); if (crit){ crit.classList.add('ets-run'); const after = wrap.querySelector(':scope > .howto') || banner; after.after(crit); }
     const foot = wrap.querySelector(':scope > .foot'); if (foot) foot.classList.add('run-foot');
-    if (RUN.mode==='train' && HELP[u.type]){
+    if (RUN.mode==='train' && PHRASES[u.type]){
       const kids = [...wrap.children].filter(n=>n!==banner && n!==foot);
       const main = h('div',{class:'stack run-main'}); kids.forEach(n=>main.append(n));
-      const aside = helperBlock(u.type, main);
-      const grid = h('div',{class:'run-grid'}, main, aside);
+      const grid = h('div',{class:'run-grid'}, main, helperBlock(u.type));
       if (foot) foot.before(grid); else wrap.append(grid);
     }
   };
@@ -709,13 +917,17 @@
     wrap.classList.add('type-view');
     const T = TYPES[t];
     const kids = [...wrap.children];
-    // kids: [back row, title block, pills row, actions row, (note), table panel, note]
-    const pills = kids[2], actions = kids[3];
+    const back = kids[0], titleBlock = kids[1];
+    const pills = kids.find(k=>k.classList && k.classList.contains('row') && k.querySelector('.pill'));
+    const actions = kids.find(k=>k!==back && k.classList && k.classList.contains('row') && k.querySelector('.btn'));
     const meta = pills ? [...pills.querySelectorAll('.pill')].map(p=>p.textContent) : [];
+    if (['email','disc','interview','repeat'].includes(t)){ const sa = subjAvg(t); if (sa) meta.push('Ø '+sa.avg.toFixed(1).replace('.',',')+' / 5 · ≈ Band '+pctBand(sa.avg/5).toFixed(1)+' ('+sa.n+' bewertet)'); }
     if (actions) actions.querySelectorAll('.btn:not(.primary)').forEach(b=>b.classList.add('glass'));
     const banner = stageBanner({sec:T.sec, kicker:SEC_LABEL[T.sec]+' · '+SEC[T.sec].de, title:T.name, sub:T.de, meta, actions:actions||null});
-    kids[1].replaceWith(banner); if (pills) pills.remove(); if (kids[0] && kids[0].querySelector('.btn')) kids[0].remove();
-    const tbl = wrap.querySelector('table'); if (tbl) tbl.closest('.panel').classList.add('item-list');
+    titleBlock.replaceWith(banner); if (pills) pills.remove();
+    if (PHRASES[t]){ const kit = phraseKit(t, true); kit.classList.add('pk-page'); banner.after(kit); }
+    wrap.querySelectorAll('table').forEach(tbl=>{ const p=tbl.closest('.panel'); if (p) p.classList.add('item-list'); });
+    const tbl = wrap.querySelector('table');
     if (tbl && !unlocked()){
       const items = trainPool(t); const rows = [...tbl.querySelectorAll('tbody tr')];
       rows.forEach((tr,i)=>{ const it = items[i]; if (!it || isFree(t,it.id)) return;
@@ -761,3 +973,4 @@
   // The engine rendered its own home before this script loaded; replace it.
   if (VIEW==='home') renderHome(); else renderBar();
 })();
+

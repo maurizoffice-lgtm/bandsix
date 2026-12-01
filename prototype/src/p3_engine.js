@@ -116,11 +116,20 @@ function audioEngine(){
   return null;
 }
 const ACCENT_OF = {buttery:'en-US', airy:'en-GB', glassy:'en-AU', rounded:'en-US'};
+const VOICE_GENDER = {buttery:'M', glassy:'M', airy:'W', rounded:'W'};
+const MALE_RE = /\b(david|mark|daniel|george|james|alex|fred|guy|ryan|thomas|oliver|arthur|lee|male|liam|brian|christopher|eric|roger|steffan|aaron|rishi|gordon|ravi|sean|connor|evan|reed|rocko|eddy|ralph|junior|albert|bruce)\b/i;
+const FEMALE_RE = /\b(zira|samantha|susan|hazel|karen|jenny|aria|moira|emma|sofia|female|victoria|allison|ava|libby|sonia|natasha|catherine|tessa|fiona|kate|serena|veena|nicky|joanna|salli|ivy|kendra|kimberly|amy|olivia|zoe|michelle|ana|clara|flo|grandma|sandy|shelley|nora|martha|kathy|princess|bubbles)\b/i;
 function browserVoice(v){
   const all = (speechSynthesis.getVoices()||[]).filter(x=>/^en/i.test(x.lang));
-  const want = ACCENT_OF[v]||'en-US';
-  const exact = all.filter(x=>x.lang.replace('_','-')===want);
-  if (exact.length) return exact[v==='rounded' && exact.length>1 ? 1 : 0];
+  const want = ACCENT_OF[v]||'en-US'; const g = VOICE_GENDER[v];
+  const isG = x => g==='M' ? MALE_RE.test(x.name) : FEMALE_RE.test(x.name);
+  const notOther = x => g==='M' ? !FEMALE_RE.test(x.name) : !MALE_RE.test(x.name);
+  const exact = x => x.lang.replace('_','-')===want;
+  const pick = (list) => list[(v==='rounded'||v==='glassy') && list.length>1 ? 1 : 0];
+  let c = all.filter(x=>isG(x) && exact(x)); if (c.length) return pick(c);
+  c = all.filter(isG); if (c.length) return pick(c);
+  c = all.filter(x=>notOther(x) && exact(x)); if (c.length) return pick(c);
+  c = all.filter(notOther); if (c.length) return pick(c);
   return all[0]||null;
 }
 /* play a list of {text, voice}; resolves when finished; rejects {code} */
@@ -128,9 +137,29 @@ function play(lines){
   const eng = audioEngine();
   if (!eng) return Promise.reject({code:'none'});
   if (eng==='claude'){
-    return TTS.speak(lines.map((l,i)=>({text:l.text, voice:l.voice||'buttery', language:'en', id:'l'+i})), {rate:SETTINGS.rate, language:'en'})
-      .catch(e => { if (e && e.code==='not_granted') TTS_OFF=true; throw e; });
+    const claudeSpeak = () => TTS.speak(lines.map((l,i)=>({text:l.text, voice:l.voice||'buttery', language:'en', id:'l'+i})), {rate:SETTINGS.rate, language:'en'});
+    const wait = ms => new Promise(r=>setTimeout(r,ms));
+    return claudeSpeak().catch(async e => {
+      if (e && e.code==='not_granted'){ TTS_OFF=true; throw e; }
+      /* sporadic failure (e.g. after several lines in a row): reset the speech engine and retry once, then fall back to the browser voice */
+      try{ TTS.stop(); }catch(_){}
+      try{ if (hasBrowserTTS()) speechSynthesis.cancel(); }catch(_){}
+      await wait(900);
+      try{ return await claudeSpeak(); }catch(e2){
+        if (e2 && e2.code==='not_granted'){ TTS_OFF=true; throw e2; }
+        try{ TTS.stop(); }catch(_){}
+        await wait(1500);
+      }
+      try{ return await claudeSpeak(); }catch(e2){
+        if (e2 && e2.code==='not_granted'){ TTS_OFF=true; throw e2; }
+        if (hasBrowserTTS()) return playBrowser(lines);
+        throw e2;
+      }
+    });
   }
+  return playBrowser(lines);
+}
+function playBrowser(lines){
   return new Promise((res, rej) => {
     speechSynthesis.cancel();
     let i = 0; let stopped = false;
@@ -140,7 +169,7 @@ function play(lines){
       if (i>=lines.length){ ttsSink.state && ttsSink.state({state:'idle', reason:'completed'}); return res({}); }
       const l = lines[i]; const u = new SpeechSynthesisUtterance(l.text);
       const vo = browserVoice(l.voice); if (vo){ u.voice = vo; u.lang = vo.lang; } else u.lang='en-US';
-      u.rate = SETTINGS.rate; const idx=i;
+      u.rate = SETTINGS.rate; u.pitch = VOICE_GENDER[l.voice]==='M' ? 0.78 : 1.12; const idx=i;
       u.onstart = () => { ttsSink.state && ttsSink.state({state:'speaking'}); ttsSink.line && ttsSink.line({line:idx}); };
       u.onend = () => { i++; next(); };
       u.onerror = (ev) => { if (!stopped) rej({code:'upstream_error'}); };
@@ -210,6 +239,13 @@ function shuffleSeeded(arr, seedStr){
 const CWC = {};
 function cwBuild(item){
   if (CWC[item.id]) return CWC[item.id];
+  if (item.gaps){ /* explicit blanks: stem[missing] */
+    const g=item.gaps; const gm=g.match(/^.*?[.!?](\s|$)/); const gf=gm?gm[0]:''; const gr=g.slice(gf.length);
+    const gt=[]; let gb=0, last=0, mm; const re=/([A-Za-z]*)\[([A-Za-z]+)\]/g;
+    while((mm=re.exec(gr))){ if (mm.index>last) gt.push({t:gr.slice(last,mm.index)}); gt.push({stem:mm[1], miss:mm[2], b:gb++}); last=re.lastIndex; }
+    if (last<gr.length) gt.push({t:gr.slice(last)});
+    return CWC[item.id] = {first:gf, toks:gt, n:gb};
+  }
   const m = item.text.match(/^.*?[.!?](\s|$)/);
   const first = m ? m[0] : '';
   const rest = item.text.slice(first.length);
@@ -261,7 +297,10 @@ async function refreshMock(mock, onStep){
 }
 function buildMock(mock, only){
   const secs=[];
-  const add=(key, groups)=>{ const units=[]; for (const t of Object.keys(groups)) units.push(...unitsFor(t, mockIds(mock,key,t))); secs.push({key, units}); };
+  const add=(key, groups)=>{ const units=[];
+    if (mock.seq && mock.seq[key]) for (const s of mock.seq[key]){ const [t,id]=s.split(':'); const i=(mock[key][t]||[]).indexOf(id); units.push({type:t, id: i>=0 ? mockIds(mock,key,t)[i] : id}); }
+    else for (const t of Object.keys(groups)) units.push(...unitsFor(t, mockIds(mock,key,t)));
+    secs.push({key, units}); };
   for (const key of ['reading','listening','writing','speaking']) if (!only || only===key) add(key, mock[key]);
   return {mode:'exam', title: mock.name + (only? ' · '+SEC[only].name : ''), mockId:mock.id, secs, si:0, ui:0, resp:{}, started:Date.now(), id:'r'+Date.now()};
 }
@@ -289,15 +328,55 @@ function startSection(){
   if (RUN.mode==='exam') RUN.showIntro = true;
 }
 /* ---------- progress saving ---------- */
-function saveRun(){
-  if (VIEW!=='run' || !RUN) return;
+/* autosave EVERY answer of EVERY task as an attempt (synced), so nothing is lost on reload, timeout or crash */
+let DRAFT_SIG='', DRAFT_T=0, RUNSYNC_T=0;
+function hasContent(r){
+  if (!r) return false;
+  if (wordCount(r.text)) return true;
+  if (Array.isArray(r.ans) && r.ans.some(x=>x!=null && x!=='')) return true;
+  if (r.fill && Object.values(r.fill).some(x=>x)) return true;
+  if (Array.isArray(r.order) && r.order.length) return true;
+  if (Array.isArray(r.tx) && r.tx.some(Boolean)) return true;
+  if (Array.isArray(r.sc) && r.sc.some(x=>x!=null)) return true;
+  return Object.keys(r).some(k=>!['played','audioDone','revealed'].includes(k) && r[k]!=null && r[k]!=='' && !(Array.isArray(r[k]) && !r[k].length) && !(typeof r[k]==='object' && !Array.isArray(r[k]) && !Object.keys(r[k]).length));
+}
+function autosaveUnit(force){
+  try{
+    if (VIEW!=='run' || !RUN || (RUN.mode==='exam' && RUN.showIntro)) return; const u = curUnit(); if (!u || !byId(u.type,u.id)) return;
+    const k = ukey(RUN.si,RUN.ui); const r = RUN.resp[k]; if (!hasContent(r)) return;
+    const sig = RUN.id+'|'+k+'|'+JSON.stringify(r); if (sig===DRAFT_SIG) return;
+    if (!force && Date.now()-DRAFT_T < 8000) return;
+    DRAFT_SIG = sig; DRAFT_T = Date.now();
+    const rec = attemptFromRun(u, r); rec.draft = !(RUN.recUnits||{})[k];
+    saveAttempt(rec);
+  }catch(e){}
+}
+function autosaveWriting(force){ autosaveUnit(force); }
+function getRuns(){
+  const m = store.get('runs', {}); const old = store.get('run', null);
+  if (old && old.id && old.secs && !m[old.id]){ m[old.id]=old; store.set('runs', m); }
+  if (old) store.set('run', null);
+  return Object.values(m).filter(r=>r && r.secs).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+}
+function dropRun(id){
+  const m = store.get('runs', {}); delete m[id]; store.set('runs', m);
+  if (DB) DB.doc('runs/'+id).set({snap:null, savedAt:Date.now()}).catch(()=>{});
+}
+function syncRunSnap(snap, force){
+  if (!DB || !snap) return; if (!force && Date.now()-RUNSYNC_T < 15000) return; RUNSYNC_T = Date.now();
+  DB.doc('runs/'+snap.id).set({snap, savedAt: Date.now()}).catch(()=>{});
+}
+function saveRun(force){
+  autosaveWriting(force===true);
+  if (VIEW!=='run' || !RUN || RUN.finished) return;
   const snap = Object.assign({}, RUN, {secLeft: CLOCK.section && !CLOCK.section.fired ? Math.max(0,(CLOCK.section.end-Date.now())/1000) : null, savedAt: Date.now()});
-  store.set('run', snap);
+  const m = store.get('runs', {}); m[snap.id]=snap; store.set('runs', m); syncRunSnap(snap, force===true);
 }
 setInterval(saveRun, 3000);
-document.addEventListener('visibilitychange', ()=>{ if (document.hidden){ if (VIEW==='run' && RUN) recordStats(true); saveRun(); } });
-function resumeRun(){
-  const r = store.get('run', null); if (!r) return;
+document.addEventListener('visibilitychange', ()=>{ if (document.hidden){ if (VIEW==='run' && RUN) recordStats(true); saveRun(true); } });
+window.addEventListener('pagehide', ()=>saveRun(true));
+function resumeRun(id){
+  const r = getRuns().find(x=>x.id===id) || getRuns()[0]; if (!r) return;
   stopAudio(); clearLocal(); CLOCK.unit=null;
   RUN = r; VIEW='run';
   CLOCK.section = r.secLeft!=null ? sectionClock(r.secLeft) : null;
@@ -311,23 +390,35 @@ function nextSection(){
   else finishRun();
 }
 function nextUnit(){
+  autosaveWriting(true);
   stopAudio(); clearLocal(); stopDict(); CLOCK.unit=null; setTimeout(saveRun,0);
   const s = RUN.secs[RUN.si];
   if (RUN.ui < s.units.length-1){ RUN.ui++; renderUnit(); }
   else nextSection();
   window.scrollTo(0,0);
 }
+function saveResult(r){
+  try{ const m = store.get('results', {}); m[r.id]=r;
+    const ids = Object.keys(m).sort((a,b)=>(m[b].finished||0)-(m[a].finished||0)); ids.slice(15).forEach(k=>delete m[k]); store.set('results', m); }catch(e){}
+  if (DB) DB.doc('results/'+r.id).set({snap:r, savedAt:Date.now()}).catch(()=>{});
+}
+function getResults(){ return Object.values(store.get('results', {})).filter(r=>r && r.secs && r.finished).sort((a,b)=>b.finished-a.finished); }
+function openResult(id){
+  const r = getResults().find(x=>x.id===id); if (!r) return;
+  stopAudio(); clearLocal(); stopDict(); CLOCK.section=null; CLOCK.unit=null; TOKEN++;
+  RUN = r; VIEW='results'; renderResults(); window.scrollTo(0,0);
+}
 function finishRun(){
-  TOKEN++;
+  autosaveWriting(true); TOKEN++;
   CLOCK.section=null; CLOCK.unit=null; stopAudio(); clearLocal(); stopDict();
-  RUN.finished = Date.now(); store.set('run', null); recordStats(true); VIEW='results'; renderResults(); window.scrollTo(0,0);
+  RUN.finished = Date.now(); if (RUN.mode==='exam') saveResult(RUN); dropRun(RUN.id); recordStats(true); VIEW='results'; renderResults(); window.scrollTo(0,0);
 }
 function stopDict(){ try{ if (DICT && DICT.active()) DICT.stop().catch(()=>{}); }catch(e){} dictSink.partial=dictSink.final=dictSink.state=null; }
 
 /* ================= TOP BAR ================= */
 function renderBar(){
   BAR.replaceChildren();
-  BAR.append(h('button',{class:'brand', onclick:()=>goHome(true), 'aria-label':'Zur Startseite'}, h('span',{class:'mk'},'T'), 'TOEFL Trainer'));
+  BAR.append(h('button',{class:'brand', onclick:()=>goHome(true), 'aria-label':'Zur Startseite'}, h('span',{class:'logo-mk','aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')), 'bandsix'));
   if (VIEW==='run' && RUN){
     const s = RUN.secs[RUN.si];
     BAR.append(h('span',{class:'secchip sec-'+s.key}, SEC[s.key].name));
@@ -339,7 +430,7 @@ function renderBar(){
         h('button',{class:'btn small', onclick:()=>finishRun()},'Ja'),
         h('button',{class:'btn small ghost', onclick:()=>renderBar()},'Nein')));
     }}, 'Beenden');
-    BAR.append(h('button',{class:'btn small', onclick:()=>{ saveRun(); goHome(true); toast(RUN_SAVED_MSG); }, title:'Zurück zum Hauptmenü, dein Stand bleibt gespeichert'}, '← Hauptmenü'));
+    BAR.append(h('button',{class:'btn small', onclick:()=>{ saveRun(true); goHome(true); toast(RUN_SAVED_MSG); }, title:'Zurück zum Hauptmenü, dein Stand bleibt gespeichert'}, '← Hauptmenü'));
     BAR.append(exit);
     PBAR.hidden=false; PBAR.firstElementChild.style.width = (100*doneUnits()/totalUnits())+'%';
   } else {
@@ -365,7 +456,7 @@ function renderHome(){
     h('div',null, h('div',{class:'eyebrow', style:'color:inherit;opacity:.85'},'Dein Testtermin'), h('div',{style:'font-weight:600;margin-top:4px'},'Mo, 30. November 2026 · 13:00')),
     ms>0 ? h('div',{class:'big'}, days+' T ', h('span',{style:'font-size:24px'}, hrs+' Std')) : h('div',{class:'big'},'Testtag'),
     h('div',{class:'lines'}, 'Identität bis spätestens 27.11. bestätigen. Davor ein kompletter Probetest unter Zeitdruck, danach gezielt die schwächsten Aufgabentypen.'));
-  APP.append(h('section',{class:'hero'},
+  APP.append(h('section',{class:'hero'}, h('div',{class:'aurora','aria-hidden':'true'}, h('b'),h('b'),h('b')),
     h('div',{class:'stack', style:'justify-content:center'},
       h('div',{class:'eyebrow'},'Übungsumgebung · Format ab 2026'),
       h('h1',null,'Alle elf Aufgabentypen in voller Testlänge'),
@@ -378,7 +469,7 @@ function renderHome(){
     const s0 = saved.secs[saved.si];
     APP.append(h('div',{class:'panel row', style:'margin-top:24px;justify-content:space-between;border-color:var(--accent)'},
       h('div',null, h('b',null,'Unterbrochen: '+saved.title), h('div',{class:'small muted'}, SEC[s0.key].name+', Teil '+(saved.ui+1)+' von '+s0.units.length+(saved.secLeft!=null? ' · Restzeit '+fmt(saved.secLeft):''))),
-      h('div',{class:'row'}, h('button',{class:'btn primary', onclick:()=>resumeRun()},'Fortsetzen'), h('button',{class:'btn ghost', onclick:()=>{ store.set('run',null); renderHome(); }},'Verwerfen'))));
+      h('div',{class:'row'}, h('button',{class:'btn primary', onclick:()=>resumeRun()},'Fortsetzen'), h('button',{class:'btn ghost', onclick:()=>{ store.set('run',null); syncRunSnap(null, true); renderHome(); }},'Verwerfen'))));
   }
   // mocks
   APP.append(h('h2',{style:'margin:34px 0 12px'},'Probetests'));
@@ -417,14 +508,14 @@ function renderHome(){
       const canGen = GEN[t] && SAMPLE && !AI_OFF;
       const genBtn = canGen ? h('button',{class:'btn small ghost', title:'Neue Aufgaben auf hohem Niveau von der KI schreiben lassen', onclick:async()=>{
         genBtn.disabled=true; genBtn.textContent='Erzeuge …';
-        try{ const ids = await generate(t); toast(ids.length+' neue Aufgaben erstellt'); startRun(buildTrain(t, ids)); }
+        try{ const ids = await generate(t); toast(ids.length+' neue Aufgaben erstellt'); renderHome(); }
         catch(e){ genBtn.disabled=false; genBtn.textContent='+ Neue (KI)'; toast(e && e.code==='rate_limited' ? 'Gerade zu viele Anfragen, bitte gleich nochmal.' : e && e.code==='not_granted' ? 'KI ist für diese Seite ausgeschaltet.' : 'Erzeugen hat nicht geklappt, bitte nochmal versuchen.'); if (e && e.code==='not_granted'){ AI_OFF=true; } }
       }}, '+ Neue (KI)') : null;
-      const st = (store.get('stats',{})[t]);
+      const st = trainAcc(t);
       const dn = store.get('done',{}); const nDone = trainPool(t).filter(x=>dn[t+':'+x.id]).length;
       tl.append(h('div',{class:'card type'},
         h('div',{class:'ico sec-'+sk, svg:SEC[sk].ic}),
-        h('div',{style:'min-width:0'}, h('h4',null, h('a',{href:'#', style:'color:inherit', onclick:(e)=>{ e.preventDefault(); renderType(t); }}, T.name)), h('p',{class:'meta'}, T.de), h('p',{class:'small muted', style:'margin-top:4px'}, nDone+' von '+cnt+' bearbeitet'), st && st.t ? h('p',{class:'small', style:'margin-top:4px'}, h('span',{class:'pill '+(st.c/st.t>=.85?'good':st.c/st.t>=.7?'warn':'bad')}, Math.round(st.c/st.t*100)+' % richtig'), h('span',{class:'muted'},' bei '+st.t+' Fragen bisher')) : null),
+        h('div',{style:'min-width:0'}, h('h4',null, h('a',{href:'#', style:'color:inherit', onclick:(e)=>{ e.preventDefault(); renderType(t); }}, T.name)), h('p',{class:'meta'}, T.de), progressBar(nDone, cnt), st && st.t ? h('p',{class:'small', style:'margin-top:4px'}, h('span',{class:'pill '+(st.c/st.t>=.85?'good':st.c/st.t>=.7?'warn':'bad')}, Math.round(st.c/st.t*100)+' % richtig'), h('span',{class:'muted'},' bei '+st.t+' Fragen bisher')) : null),
         h('div',{class:'stack-s', style:'align-items:flex-end'},
           h('button',{class:'btn small primary', onclick:()=>renderType(t), 'aria-label':T.name+' öffnen'}, 'Übersicht'),
           h('button',{class:'btn small', onclick:()=>startRun(buildTrain(t)), 'aria-label':T.name+' üben'}, 'Üben'),
@@ -432,6 +523,10 @@ function renderHome(){
     }
     APP.append(tl);
   }
+
+  // recurring writing/speaking patterns (below the training tasks)
+  APP.append(h('h2',{style:'margin:38px 0 12px'},'Wiederkehrende Fehler in Writing und Speaking'));
+  APP.append(patternsPanel());
 
   // mistakes
   const doneM = store.get('done',{});
@@ -525,6 +620,17 @@ function settingsPanel(){
 }
 
 /* ================= TYPE OVERVIEW ================= */
+function trainAcc(t){
+  const d = store.get('done',{}); let c=0, n=0;
+  for (const it of trainPool(t)){ const x = d[t+':'+it.id]; if (x && x.n){ c+=x.c; n+=x.n; } }
+  return {c, t:n};
+}
+function progressBar(done, total, big){
+  const pct = total ? Math.round(done/total*100) : 0;
+  return h('div',{class:'stack-s', style:'margin-top:6px;gap:4px'+(big?';max-width:420px':'')},
+    h('div',{class:'prog', role:'progressbar', 'aria-valuemin':'0', 'aria-valuemax':String(total), 'aria-valuenow':String(done), 'aria-label':'Bearbeitet'}, h('i',{style:`width:${pct}%`})),
+    h('span',{class:'small muted'}, `${done} von ${total} bearbeitet (${pct} %)`));
+}
 function itemLabel(t, it){
   const cut = (x,n=90)=>{ x=String(x||''); return x.length>n? x.slice(0,n-1)+'…' : x; };
   switch(t){
@@ -545,10 +651,11 @@ function renderType(t){
   const wrap = h('div',{class:'stack'});
   wrap.append(h('div',null, h('button',{class:'btn small ghost', onclick:()=>goHome(true)}, '← Hauptmenü')));
   wrap.append(h('div',{class:'stack-s'}, h('span',{class:'secchip sec-'+T.sec, style:'align-self:flex-start'}, SEC[T.sec].name), h('h1',null,T.name), h('p',{class:'muted', style:'max-width:65ch'}, T.de)));
-  const st = store.get('stats',{})[t];
+  const st = trainAcc(t);
+  wrap.append(progressBar(items.length-open.length, items.length, true));
   wrap.append(h('div',{class:'row'},
     h('span',{class:'pill'}, items.length+' Aufgaben'), h('span',{class:'pill good'}, (items.length-open.length)+' bearbeitet'), h('span',{class:'pill warn'}, open.length+' offen'),
-    st && st.t ? h('span',{class:'pill'}, Math.round(st.c/st.t*100)+' % richtig insgesamt') : null));
+    st && st.t ? h('span',{class:'pill'}, Math.round(st.c/st.t*100)+' % richtig in diesen Aufgaben') : null));
   const genBtn = (GEN[t] && SAMPLE && !AI_OFF) ? h('button',{class:'btn', onclick:async()=>{
       genBtn.disabled=true; genBtn.textContent='Erzeuge …';
       try{ const ids = await generate(t); toast(ids.length+' neue Aufgaben erstellt'); renderType(t); }
@@ -565,13 +672,16 @@ function renderType(t){
       const sx = status(it);
       const ratio = sx.n ? sx.c/sx.n : sx.score!=null ? sx.score/5 : null;
       const pill = sx.k==='new' ? h('span',{class:'pill'},'offen')
-        : h('span',{class:'pill '+(ratio==null?'good': ratio>=.85?'good': ratio>=.6?'warn':'bad')}, 'bearbeitet'+(sx.n? ` · ${sx.c}/${sx.n} richtig` : sx.score!=null ? ` · ${sx.score}/5` : ''));
+        : h('span',{class:'pill '+(ratio==null?'good': ratio>=.85?'good': ratio>=.6?'warn':'bad')}, 'bearbeitet'+(sx.n? ` · ${sx.c}/${sx.n} richtig` : sx.score!=null ? ` · ${sc5(sx.score)}` : ''));
       return h('tr',null,
-        h('td',{style:'min-width:0'}, itemLabel(t,it), it.gen? h('span',{class:'pill', style:'margin-left:6px'},'KI') : null),
+        h('td',{style:'min-width:0'}, sx.k!=='new' ? h('a',{href:'#', style:'color:inherit', onclick:(e)=>{ e.preventDefault(); renderAttempt(t,it.id,0); }}, itemLabel(t,it)) : itemLabel(t,it), it.gen? h('span',{class:'pill', style:'margin-left:6px'},'KI') : null),
         h('td',null, pill, (sx.d || sx.k==='wrong')? h('div',{class:'small muted'}, [sx.d? new Date(sx.d).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}) : '', sx.k==='wrong' ? 'zum Wiederholen vorgemerkt' : ''].filter(Boolean).join(' · ')) : null),
-        h('td',{style:'text-align:right'}, h('button',{class:'btn small', onclick:()=>startRun(buildTrain(t,[it.id]))}, sx.k==='new'?'Starten':'Wiederholen')));
+        h('td',{style:'text-align:right;white-space:nowrap'}, (sx.k!=='new' || attemptsFor(t,it.id).length) ? h('button',{class:'btn small ghost', onclick:()=>renderAttempt(t,it.id,0)}, 'Ansehen') : null, ' ', h('button',{class:'btn small', onclick:()=>startRun(buildTrain(t,[it.id]))}, sx.k==='new'?'Starten':'Wiederholen')));
     }))));
   wrap.append(list);
+  const mockAtt = POOL[t].filter(x=>isMock(t,x.id) && attemptsFor(t,x.id).some(a=>!(a.draft && OBJ_TYPES.includes(t))));
+  if (mockAtt.length) wrap.append(h('div',{class:'panel tbl-wrap'}, h('b',null,'Aus deinen Probetests'), h('table',null, h('tbody',null, mockAtt.map(it=>{ const a=attemptsFor(t,it.id)[0];
+    return h('tr',null, h('td',null, itemLabel(t,it)), h('td',null, h('span',{class:'pill'}, a.n? a.c+'/'+a.n+' richtig' : a.score!=null? sc5(a.score) : 'noch nicht bewertet')), h('td',{style:'text-align:right'}, h('button',{class:'btn small ghost', onclick:()=>renderAttempt(t,it.id,0)}, a.n||a.score!=null?'Ansehen':'Ansehen und bewerten'))); })))));
   wrap.append(h('p',{class:'small muted'},'Die Aufgaben der Probetests sind hier bewusst ausgeblendet, damit du sie im Test noch nicht kennst. Brauchst du mehr Übungsmaterial, erstell neue Aufgaben mit der KI.'));
   APP.append(wrap);
 }
@@ -589,6 +699,8 @@ function renderUnit(){
     h('div',null, h('div',{class:'eyebrow'}, T.name), h('div',{class:'muted small'}, T.en))));
   if (RUN.mode==='train' && RUN.ui===0) wrap.append(h('div',{class:'directions'}, h('b',null,'So funktioniert es. '), T.de, h('ul',{style:'margin:8px 0 0;padding-left:18px'}, T.tips.map(t=>h('li',null,t)))));
   const ctx = {mode:RUN.mode, reveal: !!r.revealed, item, resp:r, unit:u, next:()=>nextUnit(), setNextEnabled:(on)=>{ nextBtn.disabled=!on; }};
+  if (RUN.focus && (u.type==='email'||u.type==='disc')) wrap.append(h('div',{class:'directions', style:'border-color:var(--warn)'}, h('b',null,'Achte besonders auf: '), RUN.focus.map(f=>W_CATS[f.cat]).join(' · '),
+    h('ul',{style:'margin:6px 0 0;padding-left:18px'}, RUN.focus.flatMap(f=>f.ex||[]).slice(0,4).map(x=>h('li',{class:'small'}, h('span',{style:'text-decoration:line-through'}, x.quote||''), x.fix? ' → '+x.fix : '')))));
   const view = RENDER[u.type](ctx);
   wrap.append(view);
   // footer
@@ -606,7 +718,7 @@ function renderUnit(){
   wrap.append(foot);
   APP.append(wrap);
   if (ctx.afterMount) ctx.afterMount();
-  if (RUN.mode==='exam' && UNIT_TIME[u.type] && !ctx.ownClock) setUnitClock(UNIT_TIME[u.type], ()=>{ toast('Zeit abgelaufen'); nextUnit(); });
+  if (RUN.mode==='exam' && UNIT_TIME[u.type] && !ctx.ownClock) setUnitClock(UNIT_TIME[u.type], ()=>{ if ((u.type==='email'||u.type==='disc') && wordCount(r.text)) { saveAttempt(attemptFromRun(u, r)); toast('Zeit abgelaufen. Dein Text ist gespeichert und wird mit bewertet.'); } else toast('Zeit abgelaufen'); nextUnit(); });
   if (RUN.mode==='train' && (u.type==='email'||u.type==='disc')) setUnitClock(UNIT_TIME[u.type], ()=>toast('Die Testzeit wäre jetzt abgelaufen. Du kannst in Ruhe fertig schreiben.'), true);
 }
 function renderSectionIntro(s){
@@ -749,9 +861,11 @@ RENDER.lconv = (ctx) => { const it=ctx.item; return listeningUnit(ctx, it.lines.
 RENDER.lann  = (ctx) => { const it=ctx.item; return listeningUnit(ctx, [{text:it.s, voice:it.v}], it.qs, 'Announcement', it.setting); };
 RENDER.ltalk = (ctx) => { const it=ctx.item; return listeningUnit(ctx, it.s.split(/(?<=\.)\s+(?=[A-Z])/).reduce((acc,sen)=>{ const last=acc[acc.length-1]; if (last && (last.text+' '+sen).length<600) last.text+=' '+sen; else acc.push({text:sen, voice:it.v}); return acc; },[]), it.qs, 'Academic Talk · '+it.setting, it.title); };
 
+function basChunks(it){ return it.extra!=null ? [...it.ans, it.extra] : [...it.ans]; }
+function basSentence(it){ const w=[]; if (it.pre) w.push(it.pre); it.ans.forEach((a,i)=>{ if (it.fix && it.fix[i]) w.push(it.fix[i]); w.push(a); }); return w.join(' ')+it.post; }
 RENDER.bas = (ctx) => {
   const {item, resp, reveal} = ctx;
-  const chunks = [...item.ans, item.extra];
+  const chunks = basChunks(item);
   resp.tiles ||= shuffleSeeded(chunks.map((_,i)=>i), item.id);
   resp.slots ||= new Array(item.ans.length).fill(null);
   const box = h('div');
@@ -760,13 +874,13 @@ RENDER.bas = (ctx) => {
     const slots = h('div',{class:'slots'}, item.pre? h('span',null,item.pre):null, resp.slots.map((ti,si)=>{
       const s = h('button',{class:'slot'+(ti!=null?' filled':''), disabled:reveal||null, 'aria-label':'Feld '+(si+1), onclick:()=>{ if (ti!=null){ resp.slots[si]=null; draw(); } }}, ti!=null? chunks[ti] : '');
       if (reveal) s.classList.add(chunks[ti]===item.ans[si] ? 'right':'wrong');
-      return s;
+      return (item.fix && item.fix[si]) ? [h('span',null,item.fix[si]), s] : s;
     }), h('span',null,item.post));
     const used = new Set(resp.slots.filter(x=>x!=null));
     const tiles = h('div',{class:'tiles'}, resp.tiles.map(ti=>h('button',{class:'tile', disabled:(used.has(ti)||reveal)||null, onclick:()=>{ const k=resp.slots.indexOf(null); if(k>=0){ resp.slots[k]=ti; draw(); } }}, chunks[ti])));
     box.append(h('div',{class:'chat'}, h('div',{class:'bubble'}, item.ctx), h('div',{class:'bubble me'}, slots)), tiles);
     if (!reveal) box.append(h('p',{class:'small muted', style:'margin-top:10px'}, 'Tippe die Bausteine in der richtigen Reihenfolge an. Ein Feld antippen nimmt den Baustein zurück.'));
-    if (reveal){ const ok = SCORE.bas(ctx.unit,resp).c===1; box.append(h('div',{class:'explain '+(ok?'good':'bad')}, h('b',null, ok?'Richtig. ':'Lösung: '), (item.pre?item.pre+' ':'')+item.ans.join(' ')+item.post, h('span',{class:'muted'},' · Nicht gebraucht: „'+item.extra+'“'))); }
+    if (reveal){ const ok = SCORE.bas(ctx.unit,resp).c===1; box.append(h('div',{class:'explain '+(ok?'good':'bad')}, h('b',null, ok?'Richtig. ':'Lösung: '), basSentence(item), item.extra!=null ? h('span',{class:'muted'},' · Nicht gebraucht: „'+item.extra+'“') : null)); }
   }
   draw();
   return h('div',{class:'panel'}, box);
@@ -801,23 +915,39 @@ function sceneSvg(seed){
   const hues = {rp1:[210,160], rp2:[265,30], rp3:[20,200]}[seed] || [210,160];
   return `<svg viewBox="0 0 140 100" role="img" aria-label="Szene"><rect width="140" height="100" fill="hsl(${hues[0]} 45% 88%)"/><rect y="70" width="140" height="30" fill="hsl(${hues[0]} 30% 75%)"/><rect x="18" y="30" width="56" height="40" rx="3" fill="hsl(${hues[1]} 40% 70%)"/><rect x="26" y="38" width="10" height="10" fill="#fff" opacity=".8"/><rect x="42" y="38" width="10" height="10" fill="#fff" opacity=".8"/><rect x="58" y="38" width="10" height="10" fill="#fff" opacity=".8"/><rect x="40" y="54" width="12" height="16" fill="hsl(${hues[1]} 35% 45%)"/><circle cx="98" cy="50" r="7" fill="hsl(${hues[0]} 40% 40%)"/><rect x="91" y="58" width="14" height="14" rx="5" fill="hsl(${hues[0]} 40% 40%)"/><circle cx="118" cy="54" r="6" fill="hsl(${hues[1]} 45% 40%)"/><rect x="112" y="61" width="12" height="11" rx="5" fill="hsl(${hues[1]} 45% 40%)"/></svg>`;
 }
+const REC_LAG = 900; // speech recognition delivers the first words ~1 s after they are spoken
+function beep(){ try{ const C=window.AudioContext||window.webkitAudioContext; if(!C) return; const ac=beep.ac||(beep.ac=new C()); const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; g.gain.setValueAtTime(0.0001,ac.currentTime); g.gain.exponentialRampToValueAtTime(0.18,ac.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.18); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+0.2); }catch(e){} }
+/* per-task feedback in training: rate right away, then continue or stop */
+function autoAI(container){ setTimeout(()=>{ const b=[...container.querySelectorAll('button')].find(x=>x.textContent==='Mit KI bewerten'); if (b && !b.disabled) b.click(); }, 60); }
+function taskDoneRow(){
+  if (!RUN || RUN.mode!=='train') return null;
+  const isLast = RUN.si===RUN.secs.length-1 && RUN.ui===RUN.secs[RUN.si].units.length-1;
+  return h('div',{class:'row task-done'},
+    !isLast ? h('button',{class:'btn primary', onclick:()=>nextUnit()}, 'Nächste Aufgabe →') : null,
+    h('button',{class:'btn', onclick:()=>finishRun()}, isLast ? 'Training abschließen' : 'Hier aufhören'));
+}
 function micRecorder(opts){
   /* opts: seconds, onDone(text), mode; returns element. Uses dictation if available, else typed fallback. */
   const live = h('div',{class:'live'}); let finalTxt='', partial='';
   const drawLive = () => { live.replaceChildren(finalTxt, partial? h('span',{class:'part'}, (finalTxt?' ':'')+partial):null); if(!finalTxt&&!partial) live.append(h('span',{class:'muted'}, DICT? 'Hier erscheint, was du sagst.' : '')); };
   const ring = h('div',{class:'ring'}, h('span',null, fmt(opts.seconds)));
   let t0=0, iv=null, finished=false; const evts=[];
-  const startTimer = () => { t0=Date.now(); iv=setInterval(()=>{ const el=(Date.now()-t0)/1000; const left=opts.seconds-el; ring.style.setProperty('--p', Math.min(100, el/opts.seconds*100)); ring.firstChild.textContent=fmt(left); if (left<=0) end(); },200); localTimers.push(iv); };
-  async function end(){
-    if (finished) return; finished=true; clearInterval(iv);
-    if (DICT && !opts.typed){ try{ await DICT.stop(); }catch(e){} }
+  const cue = h('div',{class:'mic-cue'}, DICT? 'Mikrofon antippen, dann auf das Signal warten.' : '');
+  const startTimer = () => { t0=Date.now(); cue.textContent='Jetzt sprechen'; cue.className='mic-cue go'; ring.classList.add('go'); beep(); iv=setInterval(()=>{ const el=(Date.now()-t0)/1000; const left=opts.seconds-el; ring.style.setProperty('--p', Math.min(100, el/opts.seconds*100)); ring.firstChild.textContent=fmt(left); if (left<=0) end(); },200); localTimers.push(iv); };
+  async function end(byUser){
+    if (finished) return; finished=true; clearInterval(iv); cue.textContent='Wird ausgewertet …'; cue.className='mic-cue';
+    if (DICT && !opts.typed){
+      ring.firstChild.textContent='…';
+      await new Promise(r=>setTimeout(r, byUser? 250 : 600));            // short grace for the last words
+      try{ await Promise.race([DICT.stop(), new Promise(r=>setTimeout(r, 900))]); }catch(e){}   // never wait long
+    }
     const text = (finalTxt + (partial? ' '+partial:'')).trim() || (ta? ta.value.trim():'');
     dictSink.partial=dictSink.final=dictSink.state=null;
     let m = null;
     if (!opts.typed && evts.length && t0){
       const el = Math.max(1,(Date.now()-t0)/1000); let pauses=0;
       for (let i=1;i<evts.length;i++) if (evts[i]-evts[i-1]>2000) pauses++;
-      m = {words: wordCount(text), secs: Math.round(el), wpm: Math.round(wordCount(text)/(el/60)), latency: Math.round((evts[0]-t0)/100)/10, pauses};
+      m = {words: wordCount(text), secs: Math.round(el), wpm: Math.round(wordCount(text)/(el/60)), latency: Math.max(0, Math.round((evts[0]-t0-REC_LAG)/100)/10), pauses};
     }
     opts.onDone(text, m);
   }
@@ -825,17 +955,21 @@ function micRecorder(opts){
   const box = h('div',{class:'stack-s'});
   if (DICT){
     const mic = h('button',{class:'mic', 'aria-label':'Aufnahme starten', svg:IC.speak});
-    const stopBtn = h('button',{class:'btn small', hidden:true, onclick:()=>end()}, 'Fertig');
+    const stopBtn = h('button',{class:'btn small', hidden:true, onclick:()=>end(true)}, 'Fertig');
     mic.addEventListener('click', ()=>{
       if (mic.disabled) return; mic.disabled=true; mic.classList.add('rec');
       dictSink.partial = t => { evts.push(Date.now()); partial=t; drawLive(); };
       dictSink.final = t => { evts.push(Date.now()); finalTxt=(finalTxt+' '+t).trim(); partial=''; drawLive(); };
       dictSink.state = e => { if (e.state==='idle' && e.reason && e.reason!=='stopped' && !finished){ if (e.reason==='not_granted'||e.reason==='dismissed'){ toast('Kein Mikrofon-Zugriff. Tippe stattdessen.'); switchToTyped(); } } };
-      DICT.start({language:'en'}).catch(err=>{ mic.classList.remove('rec'); toast(err && err.code==='not_granted' ? 'Mikrofon abgelehnt. Du kannst stattdessen tippen.' : 'Spracheingabe nicht möglich ('+(err&&err.code)+')'); switchToTyped(); });
-      startTimer(); stopBtn.hidden=false;
+      ring.firstChild.textContent='…'; cue.textContent='Mikrofon startet …'; cue.className='mic-cue wait';
+      const go = () => { if (!t0 && !finished) startTimer(); };
+      const prevState = dictSink.state;
+      dictSink.state = e => { if (e.state==='listening') go(); prevState(e); };
+      DICT.start({language:'en'}).then(go).catch(err=>{ mic.classList.remove('rec'); toast(err && err.code==='not_granted' ? 'Mikrofon abgelehnt. Du kannst stattdessen tippen.' : 'Spracheingabe nicht möglich ('+(err&&err.code)+')'); switchToTyped(); });
+      setTimeout(go, 4000); stopBtn.hidden=false;
     });
     drawLive();
-    box.append(h('div',{class:'row', style:'gap:18px'}, mic, ring, h('div',{class:'stack-s', style:'flex:1;min-width:180px'}, h('div',{class:'small muted'}, opts.hint||'Mikrofon antippen und sprechen.'), stopBtn)), live);
+    box.append(h('div',{class:'row', style:'gap:18px'}, mic, ring, h('div',{class:'stack-s', style:'flex:1;min-width:180px'}, cue, h('div',{class:'small muted'}, opts.hint||'Mikrofon antippen und sprechen.'), stopBtn)), live);
   } else {
     switchToTyped(true);
   }
@@ -860,7 +994,7 @@ RENDER.repeat = (ctx) => {
     if (resp.step>=total){
       const vals = resp.sc.filter(x=>x!=null); const avg = vals.length? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
       stage.append(h('h3',null,'Alle Sätze bearbeitet'), h('p',{class:'muted'}, mode==='train' ? (vals.length? `Durchschnitt ${avg.toFixed(1)} von 5.` : 'Keine Mitschrift, daher keine automatische Bewertung.') : 'Weiter zum nächsten Teil.'));
-      if (mode==='train') stage.append(repeatReview(item, resp));
+      if (mode==='train') stage.append(repeatReview(item, resp), taskDoneRow());
       setTimeout(()=>{ const nb=document.getElementById('nextBtn'); if(nb) nb.disabled=false; },0);
       return;
     }
@@ -871,7 +1005,7 @@ RENDER.repeat = (ctx) => {
     const area = h('div',{class:'stack-s'}); stage.append(area);
     const tok = TOKEN;
     const listen = h('button',{class:'btn primary', onclick:()=>{
-      listen.disabled=true; sc.set('speaking',0); sc.status.textContent='Hör genau zu …';
+      listen.disabled=true; stopDict(); sc.set('speaking',0); sc.status.textContent='Hör genau zu …';
       play([{text:sen, voice:item.v}]).then(()=>{ if (alive(tok)) after(); }).catch(e=>{ if (!alive(tok)) return; sc.status.textContent='Audio nicht möglich'; area.prepend(h('div',{class:'directions'}, 'Lies den Satz einmal, dann sprich ihn auswendig nach: ', h('b',null,sen))); setTimeout(()=>{ const b=area.querySelector('.directions b'); if(b) b.textContent='(ausgeblendet)'; }, 4000); after(); });
     }}, h('span',{svg:IC.play}), 'Satz anhören');
     function after(){
@@ -912,7 +1046,7 @@ RENDER.interview = (ctx) => {
     stage.replaceChildren();
     if (resp.step>=item.qs.length){
       stage.append(h('h3',null,'Interview beendet'), h('p',{class:'muted'}, mode==='train' ? 'Lass dir unten Feedback geben oder bewerte dich selbst.' : 'Die Bewertung folgt in der Auswertung.'));
-      if (mode==='train') stage.append(scoringBlock('interview', ctx.unit, resp, ()=>{}));
+      if (mode==='train'){ stage.append(scoringBlock('interview', ctx.unit, resp, ()=>{}), taskDoneRow()); if (!resp.ai && resp.score==null) autoAI(stage); }
       setTimeout(()=>{ const nb=document.getElementById('nextBtn'); if(nb) nb.disabled=false; },0);
       return;
     }
@@ -931,7 +1065,7 @@ RENDER.interview = (ctx) => {
     area.append(micRecorder({seconds:45, hint:'Mikrofon antippen und sofort antworten. 45 Sekunden.', onDone:(text, m)=>{
       resp.tx[i]=text; resp.fl ||= []; resp.fl[i]=m;
       if (mode==='train') { area.replaceChildren(h('div',{class:'explain'}, h('b',null,'Deine Antwort ('+wordCount(text)+' Wörter): '), text||'(keine Mitschrift)', m? h('div',{class:'small', style:'margin-top:6px'}, fluencyLine(m)) : null), h('div',null,h('button',{class:'btn primary', onclick:()=>{ resp.step++; if (resp.step<item.qs.length) ask(false); else draw(); }}, resp.step<item.qs.length-1?'Nächste Frage':'Interview beenden'))); }
-      else { resp.step++; if (resp.step<item.qs.length) ask(false); else draw(); }
+      else { resp.step++; if (resp.step<item.qs.length){ stopDict(); draw(); stage.querySelectorAll('.mic').forEach(m=>m.disabled=true); setTimeout(()=>{ if (VIEW==='run') ask(false); }, 900); } else draw(); }
     }}));
   }
   function ask(withIntro){
@@ -951,7 +1085,7 @@ RENDER.interview = (ctx) => {
 const SCORE = {
   cw:(u,r)=>{ const B=cwBuild(byId('cw',u.id)); let c=0; B.toks.forEach(t=>{ if(t.miss!=null && (r.vals||[])[t.b] && r.vals[t.b].toLowerCase()===t.miss.toLowerCase()) c++; }); return {c, t:B.n}; },
   mcq:(qs,r)=>({c: qs.reduce((a,q,i)=>a+((r.ans||[])[i]===q.a?1:0),0), t:qs.length}),
-  bas:(u,r)=>{ const it=byId('bas',u.id); const ch=[...it.ans,it.extra]; const ok=(r.slots||[]).length===it.ans.length && r.slots.every((ti,i)=>ti!=null && ch[ti]===it.ans[i]); return {c:ok?1:0, t:1}; }
+  bas:(u,r)=>{ const it=byId('bas',u.id); const ch=basChunks(it); const ok=(r.slots||[]).length===it.ans.length && r.slots.every((ti,i)=>ti!=null && ch[ti]===it.ans[i]); return {c:ok?1:0, t:1}; }
 };
 function objScore(u, r){
   const it = byId(u.type,u.id);
@@ -1002,7 +1136,7 @@ function attemptsOf(u, r){
   const it = byId(u.type,u.id); r = r||{}; const out=[];
   if (u.type==='cw'){ const B=cwBuild(it); B.toks.forEach(t=>{ if (t.miss==null) return; const g=(r.vals||[])[t.b]||''; const ok=g.toLowerCase()===t.miss.toLowerCase(); out.push({skill: ok ? (t.miss.length<=4?'cw-ending':'cw-word') : cwSkill(g,t.miss), ok, q:t.stem+'___', your:t.stem+g, right:t.stem+t.miss}); });
     return out; }
-  if (u.type==='bas'){ const ok = SCORE.bas(u,r).c===1; const ch=[...it.ans,it.extra]; out.push({skill:'bas-'+(it.skill||BAS_TAG[it.id]||'wordorder'), ok, q:it.ctx, your:(r.slots||[]).map(x=>x==null?'_':ch[x]).join(' '), right:it.ans.join(' ')}); return out; }
+  if (u.type==='bas'){ const ok = SCORE.bas(u,r).c===1; const ch=basChunks(it); out.push({skill:'bas-'+(it.skill||BAS_TAG[it.id]||'wordorder'), ok, q:it.ctx, your:(r.slots||[]).map(x=>x==null?'_':ch[x]).join(' '), right:it.ans.join(' ')}); return out; }
   if (u.type==='lcr'){ const ok=(r.ans||[])[0]===it.a; out.push({skill:lcrSkill(it.s), ok, q:it.s, your:(r.ans||[])[0]!=null? it.o[r.ans[0]]:'(keine)', right:it.o[it.a]}); return out; }
   const prefix = ['daily','acad'].includes(u.type) ? 'r' : 'l';
   it.qs.forEach((q,qi)=>{ const ok=(r.ans||[])[qi]===q.a; out.push({skill:qSkill(prefix,q), ok, q:q.q, your:(r.ans||[])[qi]!=null? q.o[r.ans[qi]]:'(keine)', right:q.o[q.a]}); });
@@ -1028,6 +1162,7 @@ function recordStats(sync){
       RUN.recUnits[ukey(si,ui)] = 1;
       const st = sess.types[u.type] ||= {c:0,t:0,subj:true}; st.done=(st.done||0)+1;
       done[u.type+':'+u.id] = {d:Date.now(), mode:RUN.mode, score: r.score!=null? r.score : null};
+      saveAttempt(attemptFromRun(u, r));
       return;
     }
     const r = RUN.resp[ukey(si,ui)];
@@ -1038,6 +1173,7 @@ function recordStats(sync){
     const st = stats[u.type] ||= {c:0,t:0}; st.c+=sc.c; st.t+=sc.t;
     const ts = sess.types[u.type] ||= {c:0,t:0}; ts.c+=sc.c; ts.t+=sc.t;
     const key = u.type+':'+u.id;
+    saveAttempt(attemptFromRun(u, r||{}, sc));
     done[key] = {d:Date.now(), mode:RUN.mode, c:sc.c, n:sc.t, best: Math.max(sc.c/sc.t, (done[key]&&done[key].best)||0)};
     const weak = sc.t>=5 ? sc.c/sc.t < 0.8 : sc.c<sc.t;
     if (weak){ if (!mist.includes(key)) mist.push(key); } else mist = mist.filter(k=>k!==key);
@@ -1083,6 +1219,10 @@ function mergeInto(remote){
   const sw = store.get('mockSwap', {});
   for (const [m,map] of Object.entries(remote.mockSwap||{})){ sw[m] ||= {}; for (const [k,v] of Object.entries(map)) if (!sw[m][k]){ sw[m][k]=v; changed=true; } }
   store.set('mockSwap', sw);
+  // writing/speaking patterns
+  const wp = store.get('wpatterns', []); const wpk = new Set(wp.map(x=>x.key+'|'+x.cat+'|'+x.quote));
+  for (const x of (remote.wpatterns||[])) if (!wpk.has(x.key+'|'+x.cat+'|'+x.quote)){ wp.push(x); changed=true; }
+  wp.sort((a,b)=>a.date-b.date); store.set('wpatterns', wp.slice(-400));
   // legacy mistakes without scores
   const mist = new Set(store.get('mistakes', [])); for (const k of (remote.mistakes||[])) if (!mist.has(k) && (done[k]||{}).legacy){ mist.add(k); changed=true; }
   store.set('mistakes', [...mist]);
@@ -1099,16 +1239,27 @@ async function fullSync(){
       for (const x of log) if (x.id==='legacy'){ x.id = 'legacy-'+Math.random().toString(36).slice(2,8); }
       store.set('log', log);
       // 1. pull
+      let changed0 = false;
+      const attSnap = await DB.collection('attempts').limit(1000).get().catch(()=>null);
+      if (attSnap){ const a = store.get('attempts', []); const idx = new Map(a.map((x,i)=>[x.key,i])); for (const d of attSnap.docs){ const x=d.data()||{}; if (!x.key) continue; if (!idx.has(x.key)){ a.push(x); changed0=true; } else { const i=idx.get(x.key); if ((x.upd||0) > (a[i].upd||0)){ a[i]=x; changed0=true; } } } a.sort((p,q)=>p.date-q.date); store.set('attempts', a.slice(-1500)); }
+      if (VIEW!=='run'){ const rsn = await DB.collection('runs').limit(100).get().catch(()=>null);
+        if (rsn){ const m = store.get('runs', {}); for (const d of rsn.docs){ const v=d.data()||{}; const id=d.id; const loc=m[id];
+          if (v.snap && v.snap.secs){ if (!loc || (v.snap.savedAt||0) > (loc.savedAt||0)){ m[id]=v.snap; changed0=true; } }
+          else if (!v.snap && loc && (loc.savedAt||0) < (v.savedAt||0)){ delete m[id]; changed0=true; } }
+          store.set('runs', m); } }
+      { const rsn2 = await DB.collection('results').limit(30).get().catch(()=>null);
+        if (rsn2){ const m = store.get('results', {}); for (const d of rsn2.docs){ const v=d.data()||{}; if (v.snap && v.snap.secs && !m[d.id]){ m[d.id]=v.snap; changed0=true; } } store.set('results', m); } }
       const [sessSnap, prof, genSnap] = await Promise.all([
         DB.collection('sessions').limit(500).get().catch(()=>null),
         DB.doc('profile/current').get().catch(()=>null),
         DB.collection('genitems').limit(500).get().catch(()=>null)
       ]);
-      let changed = false;
+      let changed = changed0;
       if (genSnap){ const g = store.get('gen', {}); for (const d of genSnap.docs){ const x=d.data()||{}; if (!x.type || !x.item || !POOL[x.type]) continue; if (!byId(x.type, x.item.id)){ POOL[x.type].push(x.item); (g[x.type] ||= []).push(x.item); changed=true; } } store.set('gen', g); }
       const remoteIds = new Set();
       if (sessSnap){ log = store.get('log', []); const have = new Set(log.map(x=>x.id)); for (const d of sessSnap.docs){ const x=d.data()||{}; remoteIds.add(x.id||d.id); if (x.id && !have.has(x.id)){ log.push(x); changed=true; } } log.sort((a,b)=>(a.date||0)-(b.date||0)); store.set('log', log.slice(-200)); }
       if (prof && prof.exists) changed = mergeInto(prof.data()) || changed;
+      inferLegacyDone();
       deriveAll();
       // 2. push what the server does not have yet
       log = store.get('log', []);
@@ -1124,7 +1275,7 @@ async function fullSync(){
 }
 async function pushProfile(){
   if (!DB) return;
-  await DB.doc('profile/current').set({updated: Date.now(), done: store.get('done', {}), mistakes: store.get('mistakes', []), recentWrong: store.get('wrongLog', []).slice(-80), mockSwap: store.get('mockSwap', {}), skills: store.get('skills', {}), stats: store.get('stats', {})}).catch(()=>{});
+  await DB.doc('profile/current').set({updated: Date.now(), done: store.get('done', {}), mistakes: store.get('mistakes', []), recentWrong: store.get('wrongLog', []).slice(-80), mockSwap: store.get('mockSwap', {}), skills: store.get('skills', {}), stats: store.get('stats', {}), wpatterns: store.get('wpatterns', []).slice(-200)}).catch(()=>{});
 }
 async function syncSession(sess){
   if (!DB) return;
@@ -1246,6 +1397,17 @@ const RUBRIC = {
   interview:['0: keine Antwort, unverständlich, nicht Englisch oder nur auswendig gelernte Phrasen','1: geht kaum auf die Frage ein, weitgehend unverständlich, einzelne Wörter','2: geht minimal auf die Frage ein, wenig relevante Ausführung, Verständlichkeit eingeschränkt, sehr begrenzte Sprache','3: beantwortet die Frage mit begrenzter Ausführung, häufige Pausen oder Füllwörter, gelegentliche Ausspracheprobleme','4: beantwortet die Frage klar und ausgeführt, einige Pausen, angemessene Grammatik und Wortschatz','5: beantwortet die Frage vollständig, flüssig, gut ausgeführt, natürliches Tempo, präzise und variierte Sprache, gut verständlich'],
   repeat:['0: keine Antwort, unverständlich','1: minimal, größtenteils fehlend','2: großer Teil fehlt oder falsch, nur Anfang wiederholt','3: ganzer Satz, aber Bedeutung nicht genau getroffen, Inhalts- oder Funktionswörter fehlen','4: Bedeutung getroffen, aber kleine Wort- oder Grammatikabweichungen','5: exakt und vollständig verständlich wiederholt']
 };
+const W_CATS = {
+  'repetition':'Wiederholungen (Wörter, Satzanfänge)', 'grammar-tense':'Zeitformen', 'grammar-agreement':'Kongruenz und Plural', 'articles':'Artikel (a/an/the)',
+  'prepositions':'Präpositionen', 'word-choice':'Wortwahl und Kollokationen', 'vocab-range':'Wortschatz zu einfach', 'sentence-structure':'Satzbau',
+  'linking':'Verknüpfung und Übergänge', 'register':'Ton und Register', 'task-completion':'Aufgabenpunkte nicht vollständig', 'development':'Zu wenig ausgeführt (Gründe, Beispiele)',
+  'organization':'Aufbau und Absätze', 'spelling':'Rechtschreibung und Zeichensetzung', 'fluency':'Sprechfluss und Pausen'
+};
+const ISSUE_SPEC = 'Also list every notable problem in "issues" (max 8), each with "cat" exactly one of: '+Object.keys(W_CATS).join(', ')+'; "quote" = a short quote from the candidate (max 15 words); "fix" = the corrected or better version. Use "repetition" for repeated words or sentence openings.';
+function focusLine(){
+  const f = RUN && RUN.focus; if (!f || !f.length) return '';
+  return '\nThe learner is specifically practising these recurring problems: '+f.map(x=>W_CATS[x.cat]||x.cat).join('; ')+'. In the summary, say explicitly for each whether it still occurs, and grade strictly on them.';
+}
 function aiPrompt(kind, it, r){
   if (kind==='email') return `You are an experienced TOEFL iBT rater (2026 format, task "Write an Email", scored 0-5 integers).
 Situation: ${it.situation}
@@ -1255,8 +1417,9 @@ ${it.bullets.map(b=>'- '+b).join('\n')}
 Candidate's email:
 """${r.text||''}"""
 
-Use the official ETS "Write an Email" scoring guide: 5 = fully successful, clear and effective, well elaborated, consistent appropriate social conventions, varied and precise language, almost no errors other than typos; 4 = generally successful, adequate elaboration, mostly appropriate conventions, few errors; 3 = partially successful, task generally accomplished, some elaboration, noticeable errors in structure, vocabulary or conventions; 2 = mostly unsuccessful, errors accumulate, limited elaboration; 1 = unsuccessful, disconnected phrases; 0 = blank/off-topic/copied. All three bullet points must be addressed for a 4 or 5. Be a strict rater: when torn between two scores, give the lower one. Write all feedback in German, addressing the candidate as "du".
-Reply with only JSON like {"score":4,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"a short improved English version (max 150 words)"}`;
+Use the official ETS "Write an Email" scoring guide: 5 = fully successful, clear and effective, well elaborated, consistent appropriate social conventions, varied and precise language, almost no errors other than typos; 4 = generally successful, adequate elaboration, mostly appropriate conventions, few errors; 3 = partially successful, task generally accomplished, some elaboration, noticeable errors in structure, vocabulary or conventions; 2 = mostly unsuccessful, errors accumulate, limited elaboration; 1 = unsuccessful, disconnected phrases; 0 = blank/off-topic/copied. All three bullet points must be addressed for a 4 or 5. Be a strict rater: when torn between two scores, give the lower one. Write all feedback in German, addressing the candidate as "du".${focusLine()}
+${ISSUE_SPEC}
+Reply with only JSON like {"issues":[{"cat":"repetition","quote":"…","fix":"…"}],"score":4,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"a short improved English version (max 110 words)"} Keep it compact: at most 3 strengths, 4 improvements, 5 corrections and 6 issues. The model text must itself be a score-5 example and must not show any weakness you criticize: vary sentence openings (no two consecutive sentences and no two paragraphs may start with the same word, and at most one paragraph may start with \"I\"), vary vocabulary and sentence structure, and keep the candidate's own ideas where possible. Before answering, check the model text against your own improvement points and rewrite it if it breaks any of them.`;
   if (kind==='disc') return `You are an experienced TOEFL iBT rater (2026 format, task "Writing for an Academic Discussion", scored 0-5 integers).
 Professor (${it.course}): ${it.prof.text}
 ${it.posts[0].name}: ${it.posts[0].text}
@@ -1265,37 +1428,48 @@ ${it.posts[1].name}: ${it.posts[1].text}
 Candidate's post:
 """${r.text||''}"""
 
-Use the official ETS "Academic Discussion" scoring guide: 5 = very relevant, clearly expressed contribution, well elaborated with explanations, examples or details, varied syntactic structures and precise idiomatic vocabulary, almost no errors; 4 = relevant, adequately elaborated, variety of structures, few errors; 3 = mostly relevant and understandable, parts of elaboration missing, unclear or irrelevant, noticeable errors; 2 = mostly unsuccessful, poorly developed or partly relevant, limited range, accumulating errors; 1 = words or phrases only; 0 = blank/off-topic/copied. Fewer than 100 words usually limits the score. Be a strict rater: when torn between two scores, give the lower one. Write all feedback in German, addressing the candidate as "du".
-Reply with only JSON like {"score":4,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"a short improved English version (max 150 words)"}`;
+Use the official ETS "Academic Discussion" scoring guide: 5 = very relevant, clearly expressed contribution, well elaborated with explanations, examples or details, varied syntactic structures and precise idiomatic vocabulary, almost no errors; 4 = relevant, adequately elaborated, variety of structures, few errors; 3 = mostly relevant and understandable, parts of elaboration missing, unclear or irrelevant, noticeable errors; 2 = mostly unsuccessful, poorly developed or partly relevant, limited range, accumulating errors; 1 = words or phrases only; 0 = blank/off-topic/copied. Fewer than 100 words usually limits the score. Be a strict rater: when torn between two scores, give the lower one. Write all feedback in German, addressing the candidate as "du".${focusLine()}
+${ISSUE_SPEC}
+Reply with only JSON like {"issues":[{"cat":"repetition","quote":"…","fix":"…"}],"score":4,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"a short improved English version (max 110 words)"} Keep it compact: at most 3 strengths, 4 improvements, 5 corrections and 6 issues. The model text must itself be a score-5 example and must not show any weakness you criticize: vary sentence openings (no two consecutive sentences and no two paragraphs may start with the same word, and at most one paragraph may start with \"I\"), vary vocabulary and sentence structure, and keep the candidate's own ideas where possible. Before answering, check the model text against your own improvement points and rewrite it if it breaks any of them.`;
   return `You are an experienced TOEFL iBT speaking rater (2026 format, task "Take an Interview", each answer scored 0-5). The answers below are speech-to-text transcripts of 45-second spoken answers, so ignore punctuation and capitalisation and do not penalise small recognition errors. Use the official ETS "Take an Interview" scoring guide: 5 = fully addresses the question, fluent and well elaborated, accurate and varied grammar and vocabulary; 4 = generally addresses the question, clear and elaborated, adequate language; 3 = addresses the question with limited elaboration, frequent hesitation, limited range; 2 = minimally addresses it, little relevant elaboration, very limited language; 1 = isolated words; 0 = no response. Judge fluency from length and coherence (a 45-second answer at a natural pace is roughly 90-120 words). Be a strict rater: when torn between two scores, give the lower one.
 Topic: ${it.topic}
 ${it.qs.map((q,i)=>`Q${i+1}: ${q}\nA${i+1}: """${(r.tx||[])[i]||''}"""${(r.fl||[])[i]? `\n(measured: ${r.fl[i].wpm} words per minute, started speaking after ${r.fl[i].latency} s, ${r.fl[i].pauses} pauses longer than 2 s)`:''}`).join('\n')}
 Speech recognition removes fillers and silently fixes some errors, so be stricter on grammar and vocabulary than the transcript suggests.
 
-Write all feedback in German, addressing the candidate as "du".
-Reply with only JSON like {"scores":[4,3,4,5],"score":4,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"an improved English example answer for the weakest question (max 90 words)"}`;
+Write all feedback in German, addressing the candidate as "du".${focusLine()}
+${ISSUE_SPEC}
+Reply with only JSON like {"issues":[{"cat":"fluency","quote":"…","fix":"…"}],"scores":[4,3,4,5],"score":4,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"an improved English example answer for the weakest question (max 80 words)"} Keep it compact: at most 3 strengths, 4 improvements, 5 corrections and 6 issues. The model text must itself be a score-5 example and must not show any weakness you criticize: vary sentence openings (no two consecutive sentences and no two paragraphs may start with the same word, and at most one paragraph may start with \"I\"), vary vocabulary and sentence structure, and keep the candidate's own ideas where possible. Before answering, check the model text against your own improvement points and rewrite it if it breaks any of them.`;
 }
 async function runAI(kind, u, r){
   const it = byId(u.type,u.id);
-  const res = await SAMPLE.json(aiPrompt(kind, it, r), {modelTier:'default'});
-  if (!res || typeof res.score!=='number') throw {code:'invalid_json'};
-  r.ai = {score: Math.max(0,Math.min(5, Math.round(res.score*2)/2)), summary:String(res.summary||''), strengths:(res.strengths||[]).map(String).slice(0,5), improvements:(res.improvements||[]).map(String).slice(0,6), corrections:(res.corrections||[]).slice(0,8).map(c=>({o:String(c.original||''), b:String(c.better||'')})), model:String(res.model||''), scores: Array.isArray(res.scores)? res.scores.map(Number):null};
+  let res;
+  try { res = await SAMPLE.json(aiPrompt(kind, it, r), {modelTier:'default'}); }
+  catch(e){ if (e && e.code==='invalid_json' && e.text){ const m = String(e.text).match(/\{[\s\S]*/); try{ res = JSON.parse(m[0].replace(/,\s*"model"[\s\S]*$/, '}')); }catch(_){ throw e; } } else throw e; }
+  if (res && typeof res.score==='string') res.score = parseFloat(res.score);
+  if (!res || typeof res.score!=='number' || isNaN(res.score)) throw {code:'invalid_json'};
+  r.ai = {score: Math.max(0,Math.min(5, Math.round(res.score*2)/2)), summary:String(res.summary||''), strengths:(res.strengths||[]).map(String).slice(0,5), improvements:(res.improvements||[]).map(String).slice(0,6), corrections:(res.corrections||[]).slice(0,8).map(c=>({o:String(c.original||''), b:String(c.better||'')})), model:String(res.model||''), scores: Array.isArray(res.scores)? res.scores.map(Number):null, issues:(Array.isArray(res.issues)? res.issues:[]).filter(x=>x && W_CATS[x.cat]).slice(0,8).map(x=>({cat:x.cat, quote:String(x.quote||'').slice(0,160), fix:String(x.fix||'').slice(0,200)}))};
   r.score = r.ai.score; r.src='ai';
   if (kind==='interview'){ const fc = fluencyCap(r.fl); r.ai.flu = fc; if (r.score>fc.cap){ r.ai.capped = r.score; r.score = fc.cap; r.ai.score = fc.cap; } }
 }
+const band5 = v => v==null ? null : pctBand(Math.max(0,Math.min(1,v/5)));
+const sc5 = v => v+' / 5 · ≈ Band '+band5(v).toFixed(1);
 function aiView(ai){
   return h('div',{class:'ai stack-s'},
-    h('div',{class:'row'}, h('span',{class:'pill good'}, 'KI-Bewertung '+ai.score+' / 5'), ai.scores? h('span',{class:'small muted'}, 'pro Frage: '+ai.scores.join(' · ')):null),
+    h('div',{class:'row'}, h('span',{class:'pill good'}, 'KI-Bewertung '+sc5(ai.score)), ai.scores? h('span',{class:'small muted'}, 'pro Frage: '+ai.scores.join(' · ')):null),
     ai.flu && ai.flu.wpm ? h('p',{class:'small'}, h('b',null,'Flüssigkeit: '), `Ø ${ai.flu.wpm} Wörter/Min, Ø ${ai.flu.pauses} lange Pausen, Start nach Ø ${ai.flu.lat} s. `, ai.capped!=null ? h('span',{style:'color:var(--bad)'}, `KI-Note ${ai.capped} auf ${ai.score} gesenkt. ${ai.flu.note}`) : '') : null,
     ai.flu ? h('p',{class:'small muted'}, 'Aussprache und Betonung kann die Seite nicht hören. Die Spracherkennung glättet außerdem kleine Fehler, die echte Note kann also niedriger liegen.') : null,
     ai.summary? h('p',null,ai.summary):null,
     ai.strengths.length? h('div',null,h('b',null,'Stärken'), h('ul',null, ai.strengths.map(s=>h('li',null,s)))):null,
     ai.improvements.length? h('div',null,h('b',null,'Verbessern'), h('ul',null, ai.improvements.map(s=>h('li',null,s)))):null,
+    ai.issues && ai.issues.length? h('div',null,h('b',null,'Fehlermuster'), h('ul',null, ai.issues.map(x=>h('li',null, h('span',{class:'pill'}, W_CATS[x.cat]), ' ', x.quote? h('span',{style:'text-decoration:line-through;color:var(--bad)'}, x.quote):null, x.fix? [' → ', h('span',{style:'color:var(--good)'}, x.fix)]:null)))):null,
     ai.corrections.length? h('div',null,h('b',null,'Korrekturen'), h('ul',null, ai.corrections.map(c=>h('li',null, h('span',{style:'text-decoration:line-through;color:var(--bad)'}, c.o), ' → ', h('span',{style:'color:var(--good)'}, c.b))))):null,
     ai.model? h('details',null, h('summary',null,'Verbesserte Beispielversion'), h('p',{style:'margin-top:8px;white-space:pre-line'}, ai.model)):null);
 }
-function scoringBlock(kind, u, r, onChangeOrig){
-  const onChange = () => { const d=store.get('done',{}); const k=u.type+':'+u.id; if (r.score!=null){ d[k]=Object.assign(d[k]||{d:Date.now()}, {score:r.score}); store.set('done',d); } onChangeOrig(); };
+function scoringBlock(kind, u, r, onChangeOrig, attemptKey){
+  const onChange = () => { const d=store.get('done',{}); const k=u.type+':'+u.id; if (r.score!=null){ d[k]=Object.assign(d[k]||{d:Date.now()}, {score:r.score}); store.set('done',d); }
+    const key = attemptKey || (RUN ? attemptKeyOf(RUN.id, u) : null);
+    if (key){ const a = store.get('attempts',[]).find(x=>x.key===key); const rec = a ? Object.assign({}, a, {resp: JSON.parse(JSON.stringify(r)), score: r.score, ai: r.ai||null}) : (RUN ? attemptFromRun(u, r) : null); if (rec) saveAttempt(rec); if (r.ai && r.ai.issues) recordPatterns(key, kind, r.ai.issues); }
+    pushProfile(); onChangeOrig(); };
   const box = h('div',{class:'stack-s'});
   function draw(){
     box.replaceChildren();
@@ -1308,9 +1482,9 @@ function scoringBlock(kind, u, r, onChangeOrig){
         catch(e){ b.disabled=false; b.textContent='Mit KI bewerten';
           if (e && e.code==='not_granted'){ AI_OFF=true; toast('KI-Bewertung ist für diese Seite ausgeschaltet. Nutze die Selbsteinschätzung.'); draw(); }
           else if (e && e.code==='rate_limited') toast('Gerade zu viele Anfragen. Versuch es in einer Minute nochmal.');
-          else toast('Bewertung fehlgeschlagen. Nochmal versuchen.'); }
+          else toast('Bewertung fehlgeschlagen ('+((e&&e.code)||'unbekannt')+'). Bitte nochmal versuchen.'); }
       }}, 'Mit KI bewerten');
-      box.append(h('div',{class:'row'}, b, h('span',{class:'small muted'}, empty? 'Keine Antwort vorhanden.' : 'Feedback auf Deutsch, Skala 0 bis 5')));
+      box.append(h('div',{class:'row'}, b, h('span',{class:'small muted'}, empty? 'Keine Antwort vorhanden.' : 'Feedback auf Deutsch. Raster 0 bis 5 wie bei ETS, daneben das ungefähre Band 1 bis 6.')));
     }
     if (!r.ai){
       box.append(h('div',{class:'small muted'}, SAMPLE && !AI_OFF ? 'Oder selbst einschätzen:' : 'Selbst einschätzen nach Raster:'));
@@ -1349,7 +1523,7 @@ function renderResults(){
       const answer = u.type==='interview'
         ? h('div',{class:'stack-s'}, it.qs.map((q,i)=>h('div',{class:'small'}, h('b',null,q), h('div',null,(r.tx||[])[i]||h('span',{class:'muted'},'(keine Mitschrift)')))))
         : h('div',{class:'transcript', style:'white-space:pre-wrap'}, r.text||h('span',{class:'muted'},'(leer)'), h('div',{class:'wc', style:'margin-top:6px'}, wordCount(r.text)+' Wörter'));
-      wrap.append(h('div',{class:'panel stack-s'}, h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null, TYPES[u.type].name), r.score!=null? h('span',{class:'pill'}, r.score+' / 5 · '+(r.src==='ai'?'KI':'selbst')):h('span',{class:'pill warn'},'offen')),
+      wrap.append(h('div',{class:'panel stack-s'}, h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null, TYPES[u.type].name), r.score!=null? h('span',{class:'pill'}, sc5(r.score)+' · '+(r.src==='ai'?'KI':'selbst')):h('span',{class:'pill warn'},'offen')),
         answer, scoringBlock(u.type, u, r, ()=>{ const y=window.scrollY; renderResults(); window.scrollTo(0,y); })));
     }
   }
@@ -1395,6 +1569,13 @@ function renderTrainResults(res){
     const wrap = h('div',{class:'stack narrow', style:'margin:0 auto'}, h('div',{class:'eyebrow'},'Training beendet'), h('h1',null, RUN.title));
     let c=0,t=0; for (const k in res.sec){ c+=res.sec[k].c; t+=res.sec[k].t; }
     if (t) wrap.append(h('div',{class:'panel'}, h('div',{style:'font-family:var(--f-display);font-size:40px;font-weight:700'}, `${c} / ${t}`), h('p',{class:'muted'}, 'Richtig gelöste Aufgaben verschwinden aus dem Fehlerheft. Noch offen: '+store.get('mistakes',[]).length+'.')));
+    RUN.secs.forEach((sec,si)=>sec.units.forEach((u,ui)=>{ if (!['email','disc','interview'].includes(u.type)) return; const r=RUN.resp[ukey(si,ui)]; if(!r) return;
+      const has = u.type==='interview' ? (r.tx||[]).some(Boolean) : wordCount(r.text)>0; if (!has) return;
+      const it=byId(u.type,u.id);
+      wrap.append(h('div',{class:'panel stack-s'}, h('h3',null, TYPES[u.type].name+': '+itemLabel(u.type,it)),
+        u.type==='interview' ? h('div',{class:'stack-s'}, it.qs.map((q,i)=>h('div',{class:'small'}, h('b',null,q), h('div',null,(r.tx||[])[i]||'')))) : h('div',{class:'transcript', style:'white-space:pre-wrap'}, r.text),
+        scoringBlock(u.type, u, r, ()=>{})));
+    }));
     wrap.append(h('div',{class:'row'}, h('button',{class:'btn primary', onclick:()=>goHome(true)},'Startseite')));
     APP.append(wrap); return;
   }
@@ -1431,12 +1612,111 @@ function saveHistory(res){
   log.sort((a,b)=>a.date-b.date);
   store.set('log', log.slice(-80)); store.set('done', done); store.set('mig2', true);
 })();
+(function migrate5(){ if (store.get('mig5', false)) return; store.set('mockSwap', {}); store.set('mig5', true); })();
+function inferLegacyDone(){
+  const done = store.get('done', {});
+  const legacy = store.get('log', []).filter(x=>String(x.id).startsWith('legacy'));
+  const qn = (t,it) => t==='cw'?10 : (t==='lcr'||t==='bas')?1 : (it.qs? it.qs.length : 1);
+  for (const L of legacy) for (const [t,v] of Object.entries(L.types||{})){
+    if (!POOL[t] || !v.t) continue; let sum=0;
+    for (const it of POOL[t]){ if (it.gen) continue; const k=qn(t,it); if (sum+k>v.t) break; sum+=k; const key=t+':'+it.id; if (!done[key]) done[key]={d:L.date||null, legacy:true, inferred:true}; }
+  }
+  store.set('done', done);
+}
+inferLegacyDone();
 (function migrate3(){
   if (store.get('mig3', false)) return;
   const done = store.get('done', {});
   store.set('mistakes', store.get('mistakes', []).filter(k=>{ const d=done[k]; return !(d && d.n>=5 && d.c/d.n>=0.8); }));
   store.set('mig3', true);
 })();
+
+/* ---------- stored attempts (to review old tasks) ---------- */
+function attemptKeyOf(runId, u){ return (runId+'_'+u.type+'_'+u.id).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_'); }
+function attemptFromRun(u, r, sc){
+  const obj = OBJ_TYPES.includes(u.type); const s = sc || (obj ? objScore(u, r) : null);
+  return {key: attemptKeyOf(RUN.id, u), run: RUN.id, type:u.type, id:u.id, date:Date.now(), mode:RUN.mode, title:RUN.title,
+          resp: JSON.parse(JSON.stringify(r||{})), draft:false, c: s? s.c : null, n: s? s.t : null, score: r && r.score!=null ? r.score : null, ai: (r && r.ai) || null, focus: RUN.focus || null};
+}
+function saveAttempt(rec){
+  if (!rec) return; const a = store.get('attempts', []); const i = a.findIndex(x=>x.key===rec.key);
+  rec.upd = Date.now();
+  if (i>=0) a[i] = Object.assign(a[i], rec, {date: a[i].date}); else a.push(rec);
+  store.set('attempts', a.slice(-1500));
+  if (DB) DB.doc('attempts/'+rec.key).set(i>=0? a[i] : rec).catch(()=>{});
+}
+function attemptsFor(t,id){ return store.get('attempts', []).filter(x=>x.type===t && x.id===id).sort((a,b)=>b.date-a.date); }
+/* ---------- recurring writing/speaking patterns ---------- */
+function recordPatterns(key, kind, issues){
+  let p = store.get('wpatterns', []).filter(x=>x.key!==key);
+  for (const x of issues) p.push({key, kind, date:Date.now(), cat:x.cat, quote:x.quote, fix:x.fix});
+  store.set('wpatterns', p.slice(-400));
+}
+function patternRanking(){
+  const p = store.get('wpatterns', []);
+  const keys = [...new Set(p.map(x=>x.key))]; const recent = new Set(keys.slice(-10));
+  const tasks = recent.size; const by = {};
+  for (const x of p) if (recent.has(x.key)){ const b = by[x.cat] ||= {cat:x.cat, tasks:new Set(), ex:[]}; b.tasks.add(x.key); b.ex.push(x); }
+  return {tasks, list: Object.values(by).map(b=>({cat:b.cat, n:b.tasks.size, ex:b.ex.slice(-3)})).sort((a,b)=>b.n-a.n)};
+}
+async function targetedWritingSession(){
+  const pr = patternRanking(); const top = pr.list.slice(0,3);
+  if (!top.length) throw {code:'no_data'};
+  const focus = top.map(x=>({cat:x.cat, ex:x.ex.slice(-2)}));
+  const desc = top.map(x=>W_CATS[x.cat]).join('; ');
+  const extra = `\n\nTARGETED PRACTICE. Design the tasks so that the learner must actively use structures where they tend to make these mistakes: ${desc}.`;
+  const units = [];
+  const e = await generate('email', extra, 1); e.forEach(id=>units.push({type:'email', id}));
+  const d = await generate('disc', extra, 1); d.forEach(id=>units.push({type:'disc', id}));
+  return {mode:'train', title:'Gezieltes Schreibtraining', trainType:null, focus, secs:[{key:'writing', units}], si:0, ui:0, resp:{}, started:Date.now(), id:'wf'+Date.now()};
+}
+function wrongFor(t, it){
+  const wl = store.get('wrongLog', []).filter(w=>w.type===t);
+  if (t==='cw'){ const B=cwBuild(it); const words=new Set(B.toks.filter(x=>x.miss!=null).map(x=>(x.stem+x.miss).toLowerCase())); return wl.filter(w=>words.has(String(w.right).toLowerCase()) && B.toks.some(x=>x.miss!=null && w.q===x.stem+'___')); }
+  if (t==='lcr') return wl.filter(w=>w.q===it.s);
+  if (t==='bas') return wl.filter(w=>w.q===it.ctx);
+  if (it.qs) { const qs=new Set(it.qs.map(q=>q.q)); return wl.filter(w=>qs.has(w.q) && it.qs.some(q=>q.q===w.q && q.o.includes(w.right))); }
+  return [];
+}
+/* ---------- review an old attempt ---------- */
+function renderAttempt(t, id, idx){
+  VIEW='review'; renderBar(); APP.replaceChildren(); window.scrollTo(0,0);
+  const list = attemptsFor(t,id); const it = byId(t,id); const a = list[idx||0];
+  const wrap = h('div',{class:'stack'});
+  wrap.append(h('div',{class:'row'}, h('button',{class:'btn small ghost', onclick:()=>renderType(t)}, '← Zur Übersicht'), isMock(t,id) ? h('span',{class:'small muted'},'Probetest-Aufgabe, nur ansehen') : h('button',{class:'btn small', onclick:()=>startRun(buildTrain(t,[id]))}, 'Nochmal üben')));
+  wrap.append(h('div',null, h('div',{class:'eyebrow'}, TYPES[t].name), h('h2',null, itemLabel(t,it))));
+  if (!a){
+    wrap.append(h('div',{class:'directions'}, 'Deine Antworten von damals sind nicht gespeichert, weil die Aufgabe vor der Version mit Versuchsspeicher bearbeitet wurde. Unten siehst du die Aufgabe mit Lösungen und Erklärungen. Ab jetzt wird jeder Versuch gespeichert.'));
+    const u0 = {type:t, id};
+    if (t==='email') wrap.append(h('div',{class:'docbox stack-s', style:'white-space:normal'}, h('div',{class:'dockind'},'Situation'), h('p',null,it.situation), h('ul',{style:'margin:0;padding-left:18px'}, it.bullets.map(b=>h('li',null,b)))));
+    else if (t==='disc') wrap.append(h('div',{class:'docbox stack-s', style:'white-space:normal'}, h('div',{class:'dockind'}, it.course), h('p',null, h('b',null,it.prof.name+': '), it.prof.text), it.posts.map(q=>h('p',null, h('b',null,q.name+': '), q.text))));
+    else if (t==='interview') wrap.append(h('ol',null, it.qs.map(q=>h('li',null,q))));
+    else if (t==='repeat') wrap.append(h('ol',null, it.items.map(q=>h('li',null,q))));
+    else {
+      const wl = wrongFor(t, it);
+      if (wl.length) wrap.append(h('div',{class:'panel stack-s', style:'border-color:var(--bad)'}, h('b',null,'Deine gespeicherten Fehler bei dieser Aufgabe'),
+        wl.map(w=>h('div',{class:'small'}, h('span',{class:'pill'}, new Date(w.date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})), ' ', h('span',{class:'muted'}, w.q+' '), h('span',{style:'text-decoration:line-through;color:var(--bad)'}, w.your||'(leer)'), ' → ', h('span',{style:'color:var(--good)'}, w.right)))));
+      wrap.append(reviewUnit(u0, {}));
+    }
+    APP.append(wrap); return;
+  }
+  if (list.length>1) wrap.append(h('div',{class:'row'}, h('span',{class:'small muted'},'Versuch:'), list.map((x,i)=>h('button',{class:'btn small'+(i===(idx||0)?' primary':''), onclick:()=>renderAttempt(t,id,i)}, new Date(x.date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+(x.n? x.c+'/'+x.n : x.score!=null? x.score+'/5' : '')))));
+  const r = a.resp || {}; const u = {type:t, id};
+  wrap.append(h('div',{class:'row'}, h('span',{class:'pill'}, a.mode==='exam'?'Probetest':'Training'), h('span',{class:'small muted'}, new Date(a.date).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})), a.n? h('span',{class:'pill '+(a.c/a.n>=.85?'good':a.c/a.n>=.6?'warn':'bad')}, a.c+'/'+a.n+' richtig') : null, a.draft? h('span',{class:'pill warn'}, 'nicht abgeschlossen, automatisch gespeichert') : null));
+  if (t==='email' || t==='disc'){
+    wrap.append(t==='email'
+      ? h('div',{class:'docbox stack-s', style:'white-space:normal'}, h('div',{class:'dockind'},'Situation'), h('p',null,it.situation), h('ul',{style:'margin:0;padding-left:18px'}, it.bullets.map(b=>h('li',null,b))))
+      : h('div',{class:'docbox stack-s', style:'white-space:normal'}, h('div',{class:'dockind'}, it.course), h('p',null, h('b',null,it.prof.name+': '), it.prof.text)));
+    wrap.append(h('div',{class:'transcript', style:'white-space:pre-wrap'}, h('div',{class:'eyebrow', style:'margin-bottom:6px'},'Dein Text'), r.text||'(leer)', h('div',{class:'wc', style:'margin-top:6px'}, wordCount(r.text)+' Wörter')));
+    wrap.append(scoringBlock(t, u, r, ()=>renderAttempt(t,id,idx), a.key));
+  } else if (t==='interview'){
+    wrap.append(h('div',{class:'stack-s'}, it.qs.map((q,i)=>h('div',{class:'transcript'}, h('b',null,q), h('div',null,(r.tx||[])[i]||h('span',{class:'muted'},'(keine Mitschrift)')), (r.fl||[])[i]? h('div',{class:'small', style:'margin-top:4px'}, fluencyLine(r.fl[i])):null))));
+    wrap.append(scoringBlock('interview', u, r, ()=>renderAttempt(t,id,idx), a.key));
+  } else {
+    wrap.append(reviewUnit(u, r));
+  }
+  APP.append(wrap);
+}
 /* ---------- progress panel ---------- */
 function sparkline(vals, modes){
   const W=280,H=56,P=6; if (vals.length<2) return null;
@@ -1458,7 +1738,8 @@ function progressPanel(){
       CLAUDE_FOCUS.focus? h('p',{class:'small muted'}, 'Fließt in „Gezielt trainieren“ ein: '+String(CLAUDE_FOCUS.focus)) : null));
   }
   if (exams.length){ wrap.append(h('div',{class:'panel stack-s'}, h('b',null,'Probetest-Ergebnisse'), h('div',{class:'row'}, exams.slice(-8).map(x=>h('span',{class:'pill', title:x.title}, new Date(x.date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+': Band '+x.overall.toFixed(1)))))); }
-  if (!log.length){ wrap.append(h('div',{class:'panel'}, h('p',{class:'muted'},'Für Lesen, Hören und Build a Sentence sind in diesem Browser noch keine ausgewerteten Antworten gespeichert. Gezählt werden Aufgaben, bei denen du im Training „Antwort prüfen“ geklickt oder einen Probetestteil abgeschlossen hast. Ab jetzt wird jede Antwort gespeichert und zusätzlich gesichert, sodass dein Stand auch auf anderen Geräten wieder auftaucht.'))); return wrap; }
+  if (!log.length){ wrap.append(h('div',{class:'panel'}, h('p',{class:'muted'},'Für Lesen, Hören und Build a Sentence sind in diesem Browser noch keine ausgewerteten Antworten gespeichert. Gezählt werden Aufgaben, bei denen du im Training „Antwort prüfen“ geklickt oder einen Probetestteil abgeschlossen hast. Ab jetzt wird jede Antwort gespeichert und zusätzlich gesichert, sodass dein Stand auch auf anderen Geräten wieder auftaucht.'))); }
+  if (log.length){
   // overall trend
   const acc = x=>{ let c=0,t=0; for (const k in x.types){ c+=x.types[k].c; t+=x.types[k].t; } return t? c/t : 0; };
   const last = log.slice(-15);
@@ -1473,6 +1754,7 @@ function progressPanel(){
     h('thead',null,h('tr',null, h('th',null,'Aufgabentyp'), h('th',null,'Training'), h('th',null,'Probetest'))),
     h('tbody',null, OBJ_TYPES.filter(t=>tr[t]||ex[t]).map(t=>h('tr',null, h('td',null,TYPES[t].name), cell(tr[t]), cell(ex[t]))))),
     h('p',{class:'small muted', style:'margin-top:8px'},'Liegt der Probetest deutlich unter dem Training, fehlt dir meist Tempo unter Zeitdruck, nicht das Verständnis.')));
+  }
   // weaknesses
   const weak = weaknesses().slice(0,5);
   const wp = h('div',{class:'panel stack-s'}, h('b',null,'Deine größten Schwächen'));
@@ -1486,6 +1768,23 @@ function progressPanel(){
   wrap.append(wp);
   return wrap;
 }
+function patternsPanel(){
+  const pr = patternRanking();
+  const pp = h('div',{class:'panel stack-s'});
+  if (!pr.list.length) pp.append(h('p',{class:'small muted'},'Sobald du E-Mails, Diskussionsbeiträge oder Interviews mit der KI bewerten lässt, sammelt sich hier, welche Fehlerarten bei dir immer wieder vorkommen.'));
+  pr.list.slice(0,6).forEach(x=>{
+    const last = x.ex[x.ex.length-1];
+    pp.append(h('div',{class:'stack-s', style:'border-top:1px solid var(--line);padding-top:8px'},
+      h('div',{class:'row'}, h('span',{class:'pill '+(x.n/pr.tasks>=.5?'bad':'warn')}, `in ${x.n} von ${pr.tasks}`), h('b',null, W_CATS[x.cat])),
+      last && (last.quote||last.fix) ? h('div',{class:'small'}, last.quote? h('span',{style:'text-decoration:line-through;color:var(--bad)'}, last.quote):null, last.fix? [' → ', h('span',{style:'color:var(--good)'}, last.fix)]:null) : null));
+  });
+  if (pr.list.length && SAMPLE && !AI_OFF){
+    const b2 = h('button',{class:'btn primary', onclick:async()=>{ b2.disabled=true; b2.textContent='Erzeuge passende Schreibaufgaben …';
+      try{ startRun(await targetedWritingSession()); }catch(e){ b2.disabled=false; b2.textContent='Diese Muster gezielt trainieren'; toast('Erzeugen hat nicht geklappt, bitte nochmal versuchen.'); } }}, 'Diese Muster gezielt trainieren');
+    pp.append(h('div',{style:'margin-top:6px'}, b2), h('p',{class:'small muted'},'Du bekommst eine neue E-Mail- und eine Diskussionsaufgabe, die genau diese Fehler provozieren. Die Seite zeigt dir vorher deine typischen Fehler, und die KI-Bewertung sagt dir danach, ob sie noch vorkommen.'));
+  }
+  return pp;
+}
 
 /* ================= AI-GENERATED ITEMS ================= */
 const GEN_COMMON = `You write original practice items for the 2026 TOEFL iBT at the level of the HARDER second-stage module (CEFR C1 to C2). Use American English and natural, authentic language. Every multiple-choice question has exactly 4 options, exactly ONE defensible correct answer, and three PLAUSIBLE distractors (true-but-irrelevant details, misread conditions, overgeneralizations, reversed relationships, words repeated from the text used in the wrong sense). Never use absurd or joke distractors. Options should have similar length. "a" is the 0-based index of the correct option. "ex" is a short explanation in German (1-2 sentences, informal "du"), naming why the answer is right and, where useful, why the most tempting distractor is wrong, WITHOUT referring to options by letter. Vary topics. Reply with only a JSON array.`;
@@ -1497,6 +1796,8 @@ const GEN = {
   lconv:{n:3, prompt:`Create 3 "Listen to a Conversation" items. Each object: {"setting": short description, "lines": [["W" or "M", text], ...] (5 to 7 turns, 90 to 130 words total, casual spoken English between native speakers: contractions, reductions like gonna/wanna/kinda, fillers like um/uh/like/you know, false starts, idioms and slang that a university student would hear), "qs": [2 questions {"q","o":[4],"a","ex"}]}. At least one question per conversation asks about an implication, a speaker's purpose, or what a speaker means by a quoted phrase.`},
   lann:{n:2, prompt:`Create 2 "Listen to an Announcement" items. Each object: {"setting": short description, "s": spoken announcement of 60 to 90 words in natural, informal spoken style, with a change, an exception or a condition, "qs": [2 questions {"q","o":[4],"a","ex"}]}.`},
   ltalk:{n:1, prompt:`Create 1 "Listen to an Academic Talk" item: {"setting": e.g. "Geology lecture", "title": string, "s": spoken lecture excerpt of 200 to 240 words in a natural conversational lecturing style (contractions, asides like 'so', 'okay', 'right?', rhetorical questions) with signposting and at least one place where the professor qualifies or doubts a claim, "qs": [4 questions {"q","o":[4],"a","ex"}]}. Questions: main idea, a detail, the function of something the professor mentions, and the professor's attitude or an inference.`},
+  email:{n:1, prompt:`Create 1 "Write an Email" task. Object: {"situation": 2-3 sentences describing a realistic university or everyday situation, "task": "Write an email to <name>. In your email, do the following:", "bullets": [exactly 3 short instructions]}. The task must require explaining, requesting and proposing, with an appropriate formal or semi-formal register.`},
+  disc:{n:1, prompt:`Create 1 "Academic Discussion" task. Object: {"course": course name, "prof": {"name": "Dr. <surname>", "text": a 50-70 word question that invites a clear opinion}, "posts": [{"name": first name, "text": 35-50 word student post with a clear position}, {"name": first name, "text": 35-50 word post with a different position}]}.`},
   bas:{n:6, prompt:`Create 6 "Build a Sentence" items. Each object: {"ctx": what person A says (a question or remark), "pre": words before the blanks (may be ""), "ans": [4 chunks in correct order], "post": final punctuation such as "." or "?", "extra": one distractor chunk}. B's reply must be a natural response to ctx. Use demanding structures (inversion after negative adverbials, mixed conditionals, indirect questions, reduced relative clauses, passive infinitives, gerund vs. infinitive). The extra chunk must make the sentence ungrammatical wherever it is placed, and only ONE order of the 4 chunks may be correct. Add "skill": one of "inversion","conditional","indirect","passive","relative","comparison","verbpattern","wordorder".`}
 };
 const VOICES = ['buttery','airy','glassy','rounded'];
@@ -1514,6 +1815,8 @@ function normGen(type, x, id){
   if (type==='lann' && str(x.s) && qs(x.qs)) it={id, v:rndVoice(), setting:String(x.setting||'Announcement'), s:x.s, qs:qs(x.qs)};
   if (type==='ltalk' && str(x.s) && qs(x.qs)) it={id, v:rndVoice(), setting:String(x.setting||'Lecture'), title:String(x.title||''), s:x.s, qs:qs(x.qs)};
   if (type==='bas' && str(x.ctx) && Array.isArray(x.ans) && x.ans.length>=3 && x.ans.every(str) && str(x.extra)) it={id, ctx:x.ctx, pre:String(x.pre||''), ans:x.ans.map(String), post:String(x.post||'.'), extra:String(x.extra), skill: ['inversion','conditional','indirect','passive','relative','comparison','verbpattern','wordorder'].includes(x.skill)? x.skill : 'wordorder'};
+  if (type==='email' && str(x.situation) && Array.isArray(x.bullets) && x.bullets.length>=2) it={id, situation:x.situation, task:String(x.task||'Write an email. In your email, do the following:'), bullets:x.bullets.map(String).slice(0,3)};
+  if (type==='disc' && x.prof && str(x.prof.text) && Array.isArray(x.posts) && x.posts.length>=2) it={id, course:String(x.course||'Seminar'), prof:{name:String(x.prof.name||'Professor'), text:x.prof.text}, posts:x.posts.slice(0,2).map(q=>({name:String(q.name||'Student'), text:String(q.text||'')}))};
   if (!it) return null;
   if (it.qs) it.qs.forEach(q=>__shuf(q, Math.floor(Math.random()*4)));
   if (type==='lcr') __shuf(it, Math.floor(Math.random()*4));
