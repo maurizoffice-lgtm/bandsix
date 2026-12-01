@@ -17,7 +17,8 @@ for (const f of content) writeFileSync(`${OUT}/${f}`, strip(readFileSync(`${SRC}
 // Engine patches: each must match exactly once, otherwise the build fails.
 const PATCHES = [
   [`h('span',{class:'mk'},'T'), 'TOEFL Trainer')`, `h('span',{class:'mk'},(window.APP_NAME||'T')[0]), window.APP_NAME||'Trainer')`],
-  [`'Automatisch (Claude-Stimmen, sonst Browser)'`, `'Automatisch (Premium-Stimmen, sonst Browser)'`],
+  // No premium voices exist on the website, so the default option must not promise them.
+  [`'Automatisch (Claude-Stimmen, sonst Browser)'`, `'Automatisch (beste verfügbare Stimme)'`],
   [`eng==='claude'?'Claude-Stimmen (vier Stimmen)'`, `eng==='claude'?'Premium-Stimmen (vier Stimmen)'`],
   [`'Analyse von Claude'`, `'KI-Analyse'`],
 ];
