@@ -770,6 +770,29 @@
     return out;
   }
 
+  function exportData(){
+    const data = {app:'bandsix', version:1, exported:new Date().toISOString(), keys:{}};
+    for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) data.keys[k]=localStorage.getItem(k); }
+    const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+    const a = h('a',{href:URL.createObjectURL(blob), download:'bandsix-fortschritt-'+new Date().toISOString().slice(0,10)+'.json'});
+    document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast('Datei gespeichert. Auf dem anderen Gerät unter „Mehr“ einlesen.');
+  }
+  function importData(file){
+    const rd = new FileReader();
+    rd.onload = () => {
+      try{
+        const data = JSON.parse(String(rd.result));
+        if (!data || data.app!=='bandsix' || typeof data.keys!=='object') throw 0;
+        const keys = Object.keys(data.keys).filter(k=>k.startsWith('toefl.') && typeof data.keys[k]==='string');
+        for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
+        for (const k of keys) localStorage.setItem(k, data.keys[k]);
+        toast('Fortschritt eingelesen.'); setTimeout(()=>location.reload(), 600);
+      }catch(e){ toast('Diese Datei ist keine Bandsix-Sicherung.'); }
+    };
+    rd.readAsText(file);
+  }
+
   function viewMore(){
     const out = [sectionTitle('Mehr', 'Einstellungen und Infos')];
     let cur = 'light'; try { cur = localStorage.getItem('bandsix.look') || 'light'; } catch(e){}
