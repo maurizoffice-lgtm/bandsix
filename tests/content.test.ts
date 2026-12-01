@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { LEGACY_FILES } from '../src/generated/legacy-files';
 
 // Load the content files exactly as the browser does (classic scripts, shared global scope).
 function loadContent() {
   const ctx = vm.createContext({ console });
-  for (const f of ['c1_reading.js', 'c2_listening.js', 'c3_ws.js', 'c4_train.js', 'c5_listen2.js']) {
+  const files = LEGACY_FILES.filter((f) => f !== 'p3_engine.js');
+  for (const f of files) {
     vm.runInContext(readFileSync(`public/legacy/${f}`, 'utf8'), ctx, { filename: f });
   }
   return vm.runInContext('({POOL, MOCKS})', ctx) as { POOL: Record<string, any[]>; MOCKS: any[] };
@@ -42,10 +44,20 @@ describe('content pool', () => {
 });
 
 describe('mock tests', () => {
-  it('has mock A and B', () => {
-    expect(MOCKS.map((m) => m.id)).toEqual(expect.arrayContaining(['A', 'B']));
+  it('has exactly mocks A to D (no test built from ETS material)', () => {
+    expect(MOCKS.map((m) => m.id)).toEqual(['A', 'B', 'C', 'D']);
   });
-  for (const id of ['A', 'B']) {
+  it('mock items are marked mock-only and never used twice', () => {
+    const seen = new Set<string>();
+    for (const m of MOCKS) for (const sec of ['reading', 'listening', 'writing', 'speaking'])
+      for (const [t, ids] of Object.entries(m[sec] as Record<string, string[]>)) for (const i of ids) {
+        const key = `${t}:${i}`;
+        expect(seen.has(key), key).toBe(false);
+        seen.add(key);
+        expect(POOL[t].find((x) => x.id === i)?.mock, key).toBe(true);
+      }
+  });
+  for (const id of ['A', 'B', 'C', 'D']) {
     it(`mock ${id} has full ETS length (R 50, L 47, W 12, S 11)`, () => {
       const m = MOCKS.find((x) => x.id === id);
       const count = (sec: string) =>

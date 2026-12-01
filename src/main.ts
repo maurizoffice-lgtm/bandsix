@@ -5,6 +5,7 @@ import './generated/prototype.css';
 import './theme.css';
 import './landing.css';
 import { createRuntime } from './runtime';
+import { LEGACY_FILES } from './generated/legacy-files';
 
 declare global {
   interface Window {
@@ -31,11 +32,12 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-/** The app uses the dark look by default; the viewer can switch to light under "Mehr". */
+/** The app uses the light look by default; the viewer can switch to dark under "Mehr".
+ *  New storage key so earlier dark choices do not carry over (light is the standard look). */
 export function applyTheme() {
-  let t = 'dark';
-  try { t = localStorage.getItem('bandsix.theme') || 'dark'; } catch { /* ignore */ }
-  document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+  let t = 'light';
+  try { t = localStorage.getItem('bandsix.look') || 'light'; } catch { /* ignore */ }
+  document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
 }
 window.addEventListener('bandsix:theme', applyTheme);
 
@@ -51,7 +53,7 @@ async function startApp() {
   if (started) return;
   started = true;
   window.claude = createRuntime();
-  const files = ['c1_reading.js', 'c2_listening.js', 'c3_ws.js', 'c4_train.js', 'c5_listen2.js', 'p3_engine.js'];
+  const files = LEGACY_FILES;
   // Cache-bust with the build id so a new deploy is picked up immediately.
   const v = `?v=${__BUILD_ID__}`;
   await Promise.all([

@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { LEGACY_FILES } from '../src/generated/legacy-files';
 
 // Guards for the domain rules in CLAUDE.md section 5 and for the free-tier numbers on the landing page.
 const ctx = vm.createContext({});
-for (const f of ['c1_reading.js', 'c2_listening.js', 'c3_ws.js', 'c4_train.js', 'c5_listen2.js']) {
+for (const f of LEGACY_FILES.filter((f) => f !== 'p3_engine.js')) {
   vm.runInContext(readFileSync(`public/legacy/${f}`, 'utf8'), ctx, { filename: f });
 }
 const engine = readFileSync('public/legacy/p3_engine.js', 'utf8');
