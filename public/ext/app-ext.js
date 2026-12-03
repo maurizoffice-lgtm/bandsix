@@ -421,45 +421,6 @@
     return out;
   }
 
-  /* ETS-Begleiter: answer sheet, timer and scoring for the official ETS practice PDF. Contains NO ETS content; the key is typed in by the user. */
-  function etsPanel(){
-    const S = store.get('ets', {reading:{n:50,min:30,ans:'',key:''}, listening:{n:47,min:29,ans:'',key:''}, writing:{sc:''}, speaking:{sc:''}, notes:''});
-    const save = () => store.set('ets', S);
-    const wrap = h('div',{class:'panel stack-s'});
-    let tick = null;
-    const toks = v => (v||'').split(/[\s,;]+/).filter(Boolean);
-    const mkSec = (k, label) => {
-      const sec = S[k]; const box = h('div',{class:'stack-s', style:'border-top:1px solid var(--line,#ffffff22);padding-top:10px'});
-      const clock = h('b',null, sec.min+':00'); let end=null;
-      const start = h('button',{class:'btn small', onclick:()=>{ if (tick){ clearInterval(tick); tick=null; } end=Date.now()+sec.min*60000; tick=setInterval(()=>{ const r=(end-Date.now())/1000; clock.textContent=fmt(r); if(r<=0){ clearInterval(tick); tick=null; toast(label+': Zeit ist um'); } },500); }}, 'Timer starten');
-      const n = h('input',{type:'number', min:1, max:120, value:sec.n, style:'width:70px', oninput:e=>{ sec.n=+e.target.value||0; save(); }});
-      const mi = h('input',{type:'number', min:1, max:90, value:sec.min, style:'width:70px', oninput:e=>{ sec.min=+e.target.value||1; clock.textContent=sec.min+':00'; save(); }});
-      const ans = h('textarea',{rows:2, placeholder:'Deine Antworten in Reihenfolge, getrennt durch Leerzeichen, zum Beispiel: B A D complete C …', style:'width:100%', oninput:e=>{ sec.ans=e.target.value; save(); }}, sec.ans);
-      const key = h('textarea',{rows:2, placeholder:'Lösungsschlüssel aus dem PDF, gleiche Reihenfolge (selbst eintippen)', style:'width:100%', oninput:e=>{ sec.key=e.target.value; save(); }}, sec.key);
-      box.append(h('div',{class:'row',style:'align-items:center;gap:10px;flex-wrap:wrap'}, h('b',null,label), h('span',{class:'small muted'},'Fragen'), n, h('span',{class:'small muted'},'Minuten'), mi, clock, start), ans, key);
-      return box;
-    };
-    const mkSelf = (k, label, hint) => h('div',{class:'row',style:'align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line,#ffffff22);padding-top:10px'}, h('b',null,label), h('span',{class:'small muted'},hint), h('input',{type:'number', min:0, max:5, step:0.5, placeholder:'Ø 0–5', value:S[k].sc, style:'width:90px', oninput:e=>{ S[k].sc=e.target.value; save(); }}));
-    const res = h('div',{class:'callout'});
-    const calc = () => {
-      const bands = {}; const lines = [];
-      for (const [k,label] of [['reading','Reading'],['listening','Listening']]){
-        const a = toks(S[k].ans), ky = toks(S[k].key); const n = Math.min(S[k].n||ky.length, ky.length);
-        if (!ky.length){ lines.push(label+': Lösungsschlüssel fehlt.'); continue; }
-        let c=0; const wrong=[]; for (let i=0;i<n;i++){ if ((a[i]||'').toLowerCase()===ky[i].toLowerCase()) c++; else wrong.push(i+1); }
-        bands[k] = pctBand(c/Math.max(1,S[k].n||n));
-        lines.push(label+': '+c+' von '+(S[k].n||n)+' richtig ('+Math.round(100*c/Math.max(1,S[k].n||n))+' %), ≈ Band '+bands[k].toFixed(1)+(wrong.length? ' · falsch: Frage '+wrong.slice(0,40).join(', '):''));
-      }
-      for (const [k,label] of [['writing','Writing'],['speaking','Speaking']]){ const v=parseFloat(S[k].sc); if (!isNaN(v)){ bands[k]=band5(v); lines.push(label+': Ø '+v+' / 5, ≈ Band '+bands[k].toFixed(1)); } else lines.push(label+': Selbstbewertung fehlt.'); }
-      const bs = Object.values(bands); const ov = bs.length===4 ? Math.round(bs.reduce((a,b)=>a+b,0)/4*2)/2 : null;
-      res.replaceChildren(h('b',null,'Auswertung'), ...lines.map(l=>h('div',{class:'small'}, l)), ov!=null ? h('div',{style:'margin-top:6px'}, h('b',null,'Gesamt ≈ Band '+ov.toFixed(1))) : h('div',{class:'small muted'},'Gesamtband, sobald alle vier Teile ausgefüllt sind.'));
-    };
-    wrap.append(h('div',{class:'eyebrow'},'ETS-Test begleiten'), h('p',{class:'small muted'},'Mach den offiziellen ETS-Practice-Test im PDF und nutze hier Timer, Antwortbogen und Auswertung. Die Fragen stehen nur im PDF. Den Lösungsschlüssel tippst du selbst aus dem PDF ein. Writing und Speaking bewertest du selbst nach den ETS-Rastern (Ø 0–5).'),
-      mkSec('reading','Reading'), mkSec('listening','Listening'), mkSelf('writing','Writing','Durchschnitt deiner Selbstbewertung 0–5'), mkSelf('speaking','Speaking','Durchschnitt deiner Selbstbewertung 0–5'),
-      h('div',{class:'row'}, h('button',{class:'btn primary', onclick:calc}, 'Auswerten'), h('button',{class:'btn ghost', onclick:()=>{ if (tick){clearInterval(tick);tick=null;} store.set('ets', null); renderHome(); }}, 'Zurücksetzen')), res);
-    return wrap;
-  }
-
   /* Vorlese-Werkzeug: reads text the user pastes in (own copy), one time, with male/female voices. No content included. */
   function readerPanel(){
     const R = {text:'', acc:'US', def:'W'};
@@ -507,7 +468,6 @@
         done.map(r=>h('div',{class:'row', style:'justify-content:space-between;align-items:center;gap:10px'},
           h('div',null, h('b',null,r.title), h('div',{class:'small muted'}, new Date(r.finished).toLocaleString('de-DE'))),
           h('button',{class:'btn small', onclick:()=>openResult(r.id)}, 'Ergebnisse ansehen'))))); }
-    out.push(etsPanel());
     out.push(readerPanel());
     out.push(h('div',{class:'callout'}, h('b',null,'Tipp: '), 'Plane für einen kompletten Test 85 Minuten ohne Unterbrechung ein und nutze Kopfhörer. Du kannst jederzeit ins Hauptmenü und später fortsetzen.'));
     return out;
