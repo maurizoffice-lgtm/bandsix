@@ -17,6 +17,7 @@ declare global {
 window.APP_NAME = 'bandsix';
 const BASE = import.meta.env.BASE_URL;
 
+const IN_APP_KEY = 'bandsix.inApp';
 const landing = document.getElementById('landing')!;
 const appRoot = document.getElementById('appRoot')!;
 
@@ -46,7 +47,10 @@ async function startApp() {
   appRoot.hidden = false;
   applyTheme();
   document.body.classList.add('in-app');
-  if (location.hash !== '#dashboard') history.replaceState(null, '', '#dashboard');
+  // Remember "in training" for this tab only, so a reload stays in training
+  // while every new visit (link, bookmark, new tab) starts on the landing page.
+  try { sessionStorage.setItem(IN_APP_KEY, '1'); } catch { /* storage blocked */ }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo(0, 0);
   if (started) return;
   started = true;
@@ -76,7 +80,12 @@ document.querySelectorAll<HTMLAnchorElement>('.logo').forEach((a) =>
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }),
 );
-window.addEventListener('bandsix:landing', () => { history.replaceState(null, '', location.pathname); showLanding(); window.scrollTo(0, 0); });
+window.addEventListener('bandsix:landing', () => {
+  try { sessionStorage.removeItem(IN_APP_KEY); } catch { /* ignore */ }
+  history.replaceState(null, '', location.pathname);
+  showLanding();
+  window.scrollTo(0, 0);
+});
 
 /**
  * Browsers (Safari in particular) may keep serving an old index.html for a while after a deploy.
@@ -92,12 +101,14 @@ async function ensureLatest() {
     const guard = `bandsix.reloaded.${id}`;
     if (sessionStorage.getItem(guard)) return;
     sessionStorage.setItem(guard, '1');
-    location.replace(`${location.pathname}?v=${id}${location.hash}`);
+    location.replace(`${location.pathname}?v=${id}`);
   } catch { /* offline or storage blocked: keep the current version */ }
 }
 void ensureLatest();
 
-// The plain link always opens the landing page first; only an explicit app hash
-// (set while training, so a reload stays in the app) skips it.
-if (location.hash === '#dashboard' || location.hash === '#app') void startApp();
+// Every visit opens the landing page first. Only a reload in a tab that is
+// already training goes straight back in (old #dashboard links are ignored).
+let inApp = false;
+try { inApp = sessionStorage.getItem(IN_APP_KEY) === '1'; } catch { /* ignore */ }
+if (inApp) void startApp();
 else showLanding();
