@@ -668,7 +668,7 @@ select{max-width:100%;min-width:0}
 @media (max-width:520px){.about-grid table th,.about-grid table td{padding:8px 8px;font-size:13px}}
 
 /* ===== One look everywhere: app views use the landing page's full-width bands ===== */
-.app-bg{display:none}
+/* light sections show the animated light background (app-bg) behind them */
 body.home-full main{padding-top:0}
 body.home-full #app.wrap{max-width:none;padding-left:0;padding-right:0}
 .band{padding:clamp(28px,4.5vw,64px) 0}
@@ -693,3 +693,7 @@ body.home-full #app.wrap{max-width:none;padding-left:0;padding-right:0}
 /* the site footer is dark in the app too, like on the landing page */
 body.in-app .site-foot{background:var(--night);color:rgba(255,255,255,.6);border-top-color:rgba(255,255,255,.08)}
 body.in-app .site-foot .logo-tx{color:#fff}
+/* the light sections get the lively white of the earlier training pages instead of the warm grey */
+body.in-app{--bg:#fbfbfe}
+body.home-full .app-bg b:nth-child(1){top:4vmax}
+body.home-full .app-bg b:nth-child(2){top:22vmax}
