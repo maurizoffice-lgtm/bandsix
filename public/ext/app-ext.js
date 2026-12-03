@@ -8,7 +8,7 @@
     {id:'tests', label:'Probetests', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>'},
     {id:'training', label:'Training', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>'},
     {id:'progress', label:'Fortschritt', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>'},
-    {id:'more', label:'Mehr', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'}
+    {id:'more', label:'Einstellungen', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'}
   ];
   const SECS = ['reading','listening','writing','speaking'];
   let TAB = 'start';
@@ -47,6 +47,7 @@
     }
     const inRun = VIEW==='run';
     document.body.classList.toggle('in-run', inRun);
+    document.body.classList.toggle('home-full', VIEW==='home');
     if (!inRun){
       BAR.querySelectorAll('.btn').forEach(b=>{ if (b.textContent==='Startseite') b.remove(); });
       const sp = BAR.querySelector('.spacer');
@@ -129,11 +130,11 @@
   /* ---------- plan: free sample tasks, paid mock tests and packs ----------
      Free: every training task we have, a few less in Listening and Writing. Mock tests are paid.
      There is no payment yet: locked content shows the pass prices.
-     Beta testers unlock everything with a code under "Mehr". This is a client-side gate only;
-     real enforcement needs accounts and a server (see functions/README.md). */
+     An access code under "Einstellungen" unlocks everything (vouchers, reviewers). This is a
+     client-side gate only; real enforcement needs accounts and a server (see functions/README.md). */
   const IC_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const FREE_LIMIT = {lcr:24, lconv:8, lann:4, ltalk:4, bas:6, email:2, disc:2};
-  const BETA_CODE = 'BAND6BETA';
+  const ACCESS_CODE = 'BANDSIX';
   /* Prices of the 30-day passes (one-off, no subscription). Keep in sync with the landing page; a test checks this. */
   const PRICES = {basis:'11,99 €', plus:'19,99 €', full:'29,99 €', extend:'11,99 €'};
   /* Three 30-day passes. mocks = how many mock tests (in MOCKS order) the pass opens. */
@@ -174,12 +175,12 @@
         h('button',{class:'pw-close', 'aria-label':'Schließen', onclick:closePaywall}, '×'),
         h('div',{class:'eyebrow'}, 'Mehr üben'),
         h('h2',{id:'pw-title'}, reason || 'Diese Aufgabe gehört zum Komplett-Pass.'),
-        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Für die Prüfung gibt es einen Pass, der 30 Tage gilt und von selbst endet. Verlängern kostet '+PRICES.extend+' für weitere 30 Tage. Hochstufen geht jederzeit: Du zahlst nur die Differenz und bekommst nur Probetests dazu, die du noch nicht hast. Bezahlen ist in der Beta noch nicht möglich.'),
+        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Für die Prüfung gibt es einen Pass, der 30 Tage gilt und von selbst endet. Verlängern kostet '+PRICES.extend+' für weitere 30 Tage. Hochstufen geht jederzeit: Du zahlst nur die Differenz und bekommst nur Probetests dazu, die du noch nicht hast. Die Pässe sind bald erhältlich.'),
         h('div',{class:'plans'},
           plan('Basis-Pass', PRICES.basis, 'Ein Probetest in voller Länge und alle Übungsaufgaben.', ['1 Probetest (Probetest A)', 'Alle '+nTasks()+' Übungsaufgaben', 'Band-Schätzung und Auswertung nach Fragetyp']),
           plan('Plus-Pass', PRICES.plus, 'Drei Probetests, um deinen Fortschritt zu messen.', ['3 Probetests (A bis C)', 'Alle '+nTasks()+' Übungsaufgaben', 'KI-Bewertung von Writing und Speaking'], true),
           plan('Komplett-Pass', PRICES.full, 'Alle Probetests, auch neue, sobald sie erscheinen.', ['Alle '+MOCKS.length+' Probetests, neue inklusive', 'Alles aus dem Plus-Pass', 'Gezieltes Training mit neuen KI-Aufgaben'])),
-        h('p',{class:'small muted', style:'margin-top:14px'}, 'Du testest Bandsix in der Beta? Gib deinen Beta-Code unter „Mehr“ ein, dann ist alles freigeschaltet.')));
+        h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Zugangscode? Gib ihn unter „Einstellungen“ ein, dann ist alles freigeschaltet.')));
     document.body.append(m); document.addEventListener('keydown', escPaywall);
     const c = m.querySelector('.pw-close'); if (c) c.focus();
   }
@@ -431,10 +432,11 @@
       (SAMPLE && !AI_OFF) ? ['✎','Writing und Speaking mit KI-Bewertung', 'Bewertung nach den offiziellen ETS-Rastern von 0 bis 5, mit Korrekturen, verbesserter Beispielversion und Messung deines Sprechtempos.'] : ['✎','Writing und Speaking nach ETS-Raster', 'Du bewertest dich Punkt für Punkt nach den offiziellen Rastern von 0 bis 5. Beim Sprechen misst der Trainer dein Tempo und deine Pausen.'],
       ['⚑','Deine Schwächen gezielt trainieren', 'Der Trainer merkt sich jede Antwort, erkennt die Fragetypen und Fehlermuster, die dich am meisten kosten, und stellt passende Aufgaben zusammen.'],
       ['✦','Redemittel und offizielle Kriterien', 'Formulierungshilfen für E-Mail, Diskussion und Interview direkt neben der Aufgabe, dazu die ETS-Kriterien für jede Bewertung.'],
-      ['↻','Fortschritt, der nicht verloren geht', 'Jede Antwort wird laufend in diesem Browser gespeichert. Unter Fortschritt siehst du Trefferquoten, Noten und alte Versuche. Unter „Mehr“ sicherst du alles als Datei.']];
+      ['↻','Fortschritt, der nicht verloren geht', 'Jede Antwort wird laufend in diesem Browser gespeichert. Unter Fortschritt siehst du Trefferquoten, Noten und alte Versuche. Unter „Einstellungen“ sicherst du alles als Datei.']];
     out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
     out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
     out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
+    out.push(...etsLinks());
     return out;
   }
 
@@ -462,7 +464,7 @@
     const out = [sectionTitle('Probetests', 'Unter echten Bedingungen', 'Reading 50 Fragen · Listening 47 · Writing 12 · Speaking 11. Timer nach offiziellen Vorgaben, Audio nur einmal, Auswertung am Ende. Diese Aufgaben kommen im Training nicht vor.')];
     const open = unlocked();
     if (!open) out.push(h('div',{class:'offer'},
-      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests gibt es im Pass, ab '+PRICES.basis+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer und Band-Schätzung am Ende. Das Training bleibt kostenlos. Bezahlen ist in der Beta noch nicht möglich.')),
+      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests gibt es im Pass, ab '+PRICES.basis+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer und Band-Schätzung am Ende. Das Training bleibt kostenlos. Die Pässe sind bald erhältlich.')),
       h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es in den Pässen.')}, 'Pässe ansehen')));
     const hist = store.get('history', []);
     out.push(h('div',{class:'mock-grid'}, MOCKS.map((m,i)=>{
@@ -754,7 +756,7 @@
     const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
     const a = h('a',{href:URL.createObjectURL(blob), download:'bandsix-fortschritt-'+new Date().toISOString().slice(0,10)+'.json'});
     document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    toast('Datei gespeichert. Auf dem anderen Gerät unter „Mehr“ einlesen.');
+    toast('Datei gespeichert. Auf dem anderen Gerät unter „Einstellungen“ einlesen.');
   }
   function importData(file){
     const rd = new FileReader();
@@ -772,22 +774,18 @@
   }
 
   function viewMore(){
-    const out = [sectionTitle('Mehr', 'Einstellungen und Infos')];
-    let cur = 'light'; try { cur = localStorage.getItem('bandsix.look') || 'light'; } catch(e){}
-    const themeBtn = (val, label) => h('button',{class:'seg-btn'+(cur===val?' on':''), 'aria-pressed':String(cur===val), onclick:()=>{ try{ localStorage.setItem('bandsix.look', val); }catch(e){} window.dispatchEvent(new Event('bandsix:theme')); renderHome(); }}, label);
-    out.push(sectionTitle(null, 'Darstellung'));
-    out.push(h('div',{class:'panel row'}, h('div',{class:'seg'}, themeBtn('light','Hell'), themeBtn('dark','Dunkel')), h('span',{class:'small muted'}, 'Gilt nur für diesen Browser.')));
-    out.push(sectionTitle(null, 'Beta-Zugang', unlocked() ? 'Alles ist freigeschaltet: Probetests und alle Aufgaben.' : 'Mit einem Beta-Code schaltest du Probetests und alle Aufgaben frei.'));
+    const out = [sectionTitle('Einstellungen', 'Alles, was du umstellen kannst', 'Tempo, Stimmen, Mikrofon, Zugang und deine Daten. Gilt für diesen Browser.')];
+    out.push(sectionTitle(null, 'Audio und Mikrofon', 'Tempo der Hörtexte (Standard 1,15x wie unter Muttersprachlern), Stimmen und Spracherkennung.'));
+    out.push(settingsPanel());
+    if (!DICT) out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Spracherkennung gibt es in Chrome, Edge und Safari. In anderen Browsern sprichst du laut und tippst optional mit.'));
+    out.push(sectionTitle(null, 'Zugangscode', unlocked() ? 'Alles ist freigeschaltet: Probetests und alle Aufgaben.' : 'Mit einem Zugangscode schaltest du Probetests und alle Aufgaben frei.'));
     if (unlocked()) out.push(h('div',{class:'panel row'}, h('span',{class:'pill good'}, 'Freigeschaltet'), h('span',{style:'flex:1'}), h('button',{class:'btn ghost', onclick:()=>{ try{ localStorage.removeItem('bandsix.unlock'); }catch(e){} renderHome(); }}, 'Gratis-Ansicht testen')));
     else {
-      const ci = h('input',{type:'text', class:'date-in', placeholder:'Beta-Code', 'aria-label':'Beta-Code', autocomplete:'off', autocapitalize:'characters'});
-      const go = () => { if (ci.value.trim().toUpperCase()===BETA_CODE){ try{ localStorage.setItem('bandsix.unlock','1'); }catch(e){} toast('Alles freigeschaltet.'); renderHome(); } else toast('Dieser Code passt nicht.'); };
+      const ci = h('input',{type:'text', class:'date-in', placeholder:'Zugangscode', 'aria-label':'Zugangscode', autocomplete:'off', autocapitalize:'characters'});
+      const go = () => { if (ci.value.trim().toUpperCase()===ACCESS_CODE){ try{ localStorage.setItem('bandsix.unlock','1'); }catch(e){} toast('Alles freigeschaltet.'); renderHome(); } else toast('Dieser Code passt nicht.'); };
       ci.addEventListener('keydown', e=>{ if (e.key==='Enter') go(); });
       out.push(h('div',{class:'panel row'}, ci, h('button',{class:'btn primary', onclick:go}, 'Freischalten')));
     }
-    out.push(sectionTitle(null, 'Audio und Mikrofon'));
-    out.push(settingsPanel());
-    if (!DICT) out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Spracherkennung gibt es in Chrome, Edge und Safari. In anderen Browsern sprichst du laut und tippst optional mit.'));
     out.push(sectionTitle(null, 'Daten sichern', 'Dein Fortschritt liegt nur in diesem Browser. Sichere ihn als Datei, um ihn auf ein anderes Gerät mitzunehmen oder vor dem Löschen des Browserverlaufs zu schützen.'));
     const file = h('input',{type:'file', accept:'application/json,.json', hidden:true, onchange:e=>{ const f=e.target.files[0]; if (f) importData(f); }});
     let armed = false;
@@ -796,7 +794,13 @@
       for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
       location.reload(); }}, 'Fortschritt zurücksetzen');
     out.push(h('div',{class:'panel row'}, h('button',{class:'btn primary', onclick:exportData}, 'Fortschritt exportieren'), h('button',{class:'btn', onclick:()=>file.click()}, 'Sicherung einlesen'), file, h('span',{class:'spacer', style:'flex:1'}), reset));
-    out.push(sectionTitle(null, 'Offizielle ETS-Materialien (kostenlos)'));
+    out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, '← Zur Bandsix-Startseite')));
+    return out;
+  }
+  /* official free ETS materials, shown at the end of the Start tab */
+  function etsLinks(){
+    const out = [];
+    out.push(sectionTitle('Material', 'Offizielle Übungsmaterialien von ETS (kostenlos)'));
     const L = (t, u, d) => h('a',{class:'panel', href:u, target:'_blank', rel:'noopener', style:'display:block;text-decoration:none;color:inherit'}, h('b',null,t), h('div',{class:'small muted'}, d));
     out.push(h('div',{class:'stack-s'},
       L('Full-Length Practice Test 1 (PDF)', 'https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-1.pdf', 'Kompletter offizieller Übungstest von ETS. Mach ihn am Stück mit Stoppuhr, die Lösungen stehen im PDF.'),
@@ -805,19 +809,35 @@
       L('Kostenlose Listening-Übung', 'https://www.ets.org/s/toefl/free-practice/listening.html', 'Offizielle Hörübung von ETS, vermutlich noch im alten Format.'),
       L('Webinare von ETS', 'https://www.ets.org/toefl/test-takers/ibt/prepare/webinar.html', 'Ob und wie viel kostenlos ist, steht nicht auf der Seite.')));
     out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Tipp: Mach den ETS-Test unter Testbedingungen, werte ihn mit den Bandtabellen auf der Startseite aus und übe die Schwächen danach gezielt hier im Training. Die ETS-Inhalte sind urheberrechtlich geschützt und deshalb nur verlinkt.'));
-    out.push(sectionTitle(null, 'Format und Scoring'));
-    out.push(formatPanel());
-    out.push(h('div',{class:'callout', style:'margin-top:24px'}, 'Format, Fragenzahlen, Zeiten und Bewertungsraster folgen der veröffentlichten Testspezifikation 2026. Die Aufgaben sind eigene Übungsinhalte, keine ETS-Fragen. Die Bänder sind Schätzungen, eine offizielle Umrechnungstabelle gibt es nicht. Ohne KI-Bewertung schätzt du Writing und Speaking selbst anhand des Rasters ein.'));
-    out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, '← Zur Bandsix-Startseite')));
     return out;
   }
 
   const VIEWS = {start:viewStart, tests:viewTests, training:viewTraining, progress:viewProgress, more:viewMore};
+  /* Same look as the landing page: a full-width dark band on top, then light
+     full-width sections; a section with the test structure is dark again. */
+  const isEl = (n, c) => n && n.classList && n.classList.contains(c);
+  function band(kids, dark){
+    return h('section',{class:'band'+(dark?' band-dark':'')},
+      dark ? h('div',{class:'aurora', 'aria-hidden':'true'}, h('b'),h('b'),h('b')) : null,
+      h('div',{class:'band-in'}, kids));
+  }
   renderHome = function(){
     VIEW='home'; renderBar(); APP.replaceChildren();
-    const v = VIEWS[TAB]();
+    const v = VIEWS[TAB]().filter(Boolean);
+    let top = [];
+    if (isEl(v[0],'dash-hero') || isEl(v[0],'stage-hero')) top.push(v.shift());
+    else if (isEl(v[0],'sec-head')){
+      const sh = v.shift(); const ey = sh.querySelector('.eyebrow'), sub = sh.querySelector('p');
+      top.push(stageBanner({kicker: ey ? ey.textContent : '', title: sh.querySelector('h2').textContent, sub: sub ? sub.textContent : null}));
+      if (isEl(v[0],'train-nav')) top.push(v.shift());
+    }
     if (TAB!=='start'){ const rb = resumeBar(); if (rb) v.unshift(rb); }
-    APP.append(h('div',{class:'view view-'+TAB}, v));
+    const groups = []; let cur = [];
+    for (const n of v){ if (isEl(n,'sec-head') && n.querySelector('.eyebrow') && cur.length){ groups.push(cur); cur = []; } cur.push(n); }
+    if (cur.length) groups.push(cur);
+    APP.append(h('div',{class:'view view-'+TAB},
+      top.length ? band(top, true) : null,
+      groups.map(g=>band(g, g.some(n=>isEl(n,'about-parts'))))));
   };
 
   /* ---------- inner views: same visual language as the landing page ---------- */
