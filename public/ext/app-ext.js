@@ -35,6 +35,15 @@
         h('span',{class:'logo-mk', 'aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')),
         h('span',{class:'logo-tx'}, 'bandsix'));
       brand.classList.add('logo');
+      /* outside a run the logo leads back to the landing page (the welcome screen),
+         inside a run it keeps the engine's guarded goHome */
+      if (VIEW!=='run'){
+        const nb = brand.cloneNode(true); /* the clone drops the engine's click listener */
+        nb.addEventListener('click', ()=>window.dispatchEvent(new Event('bandsix:landing')));
+        nb.setAttribute('aria-label','Zur Startseite');
+        nb.title = 'Zur Startseite';
+        brand.replaceWith(nb);
+      }
     }
     const inRun = VIEW==='run';
     document.body.classList.toggle('in-run', inRun);
