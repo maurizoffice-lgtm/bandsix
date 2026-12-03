@@ -515,10 +515,10 @@ tr.locked td:first-child{opacity:.55}
 /* paywall dialog */
 .paywall{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(5,6,18,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:pwIn .2s ease}
 @keyframes pwIn{from{opacity:0}to{opacity:1}}
-.paywall-card{position:relative;width:min(980px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:26px;padding:clamp(22px,3.5vw,40px);box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
+.paywall-card{position:relative;width:min(820px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:26px;padding:clamp(22px,3.5vw,40px);box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
 .paywall-card h2{font-size:clamp(24px,3vw,34px);margin:6px 0 8px;letter-spacing:-.03em}
 .pw-close{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
-.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
 .plan{position:relative;display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
 .plan.featured{border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent),0 24px 50px -24px color-mix(in srgb,var(--accent) 70%,transparent)}
 .plan h3{margin:0;font-size:19px}
@@ -645,3 +645,24 @@ select{max-width:100%;min-width:0}
 @media (max-width:980px){.about-parts{grid-template-columns:repeat(2,minmax(0,1fr))}.about-grid{grid-template-columns:1fr}.about-feat{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.about-parts,.about-feat{grid-template-columns:1fr}}
 @keyframes cuepop{0%{transform:scale(.85);opacity:.3}100%{transform:none;opacity:1}}
+
+/* ---------- stability: nothing jumps or zooms ---------- */
+/* Progress line sits on the bar's lower edge instead of adding height when it appears. */
+.bar .pbar{position:absolute;left:0;right:0;bottom:-1px;margin:0}
+/* Room for the scrollbar is always reserved, so pages do not shift sideways between short and long views. */
+@media (hover:hover) and (pointer:fine){html{scrollbar-gutter:stable}}
+/* iOS zooms into any field under 16px when it gets focus; keep all fields at 16px on touch screens. */
+@media (hover:none),(pointer:coarse){input,select,textarea{font-size:16px!important}}
+/* Test bar on phones: one line, same height with or without the clock. */
+.bar .btn{white-space:nowrap}
+@media (max-width:520px){
+  body.in-run .bar .wrap{flex-wrap:nowrap;gap:8px}
+  body.in-run .bar .secchip{display:none}
+  body.in-run .bar .btn{padding-inline:10px}
+  body.in-run .bar .clock{line-height:1.2}
+}
+/* Start page band tables: stay inside the screen on phones, scroll inside the card if needed. */
+.about-grid>*{min-width:0}
+@media (max-width:980px){.about-grid{grid-template-columns:minmax(0,1fr)}}
+.about-grid .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:520px){.about-grid table th,.about-grid table td{padding:8px 8px;font-size:13px}}
