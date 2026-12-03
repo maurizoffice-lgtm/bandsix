@@ -126,7 +126,14 @@
   const FREE_LIMIT = {lcr:24, lconv:8, lann:4, ltalk:4, bas:6, email:2, disc:2};
   const BETA_CODE = 'BAND6BETA';
   /* Prices of the 30-day passes (one-off, no subscription). Keep in sync with the landing page; a test checks this. */
-  const PRICES = {mock:'11,99 €', full:'17,99 €', extend:'11,99 €'};
+  const PRICES = {basis:'11,99 €', plus:'19,99 €', full:'29,99 €', extend:'11,99 €'};
+  /* Three 30-day passes. mocks = how many mock tests (in MOCKS order) the pass opens. */
+  const PLANS = [
+    {id:'basis', name:'Basis-Pass', price:PRICES.basis, mocks:1},
+    {id:'plus', name:'Plus-Pass', price:PRICES.plus, mocks:3},
+    {id:'full', name:'Komplett-Pass', price:PRICES.full, mocks:Infinity}];
+  const planForMock = i => PLANS.find(p=>i < p.mocks);
+  const nTasks = () => TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length,0);
   function unlocked(){ try { return localStorage.getItem('bandsix.unlock')==='1'; } catch(e){ return false; } }
   function freeIds(t){
     const pool = trainPool(t); const lim = FREE_LIMIT[t];
@@ -148,7 +155,7 @@
   function paywall(reason){
     closePaywall();
     const plan = (name, price, desc, feats, featured) => h('article',{class:'plan'+(featured?' featured':'')},
-      featured ? h('span',{class:'plan-flag'}, 'Empfohlen') : null,
+      featured ? h('span',{class:'plan-flag'}, 'Beliebt') : null,
       h('h3',null,name), h('p',{class:'small muted'}, desc),
       h('div',{class:'plan-price'}, h('b',null,price), h('small',null,'30 Tage, einmalig, kein Abo')),
       h('ul',null, feats.map(f=>h('li',null,f))),
@@ -158,10 +165,11 @@
         h('button',{class:'pw-close', 'aria-label':'Schließen', onclick:closePaywall}, '×'),
         h('div',{class:'eyebrow'}, 'Mehr üben'),
         h('h2',{id:'pw-title'}, reason || 'Diese Aufgabe gehört zum Komplett-Pass.'),
-        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Für die Prüfung gibt es einen Pass, der 30 Tage gilt und von selbst endet. Verlängern kostet '+PRICES.extend+' für weitere 30 Tage. Bezahlen ist in der Beta noch nicht möglich.'),
+        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Für die Prüfung gibt es einen Pass, der 30 Tage gilt und von selbst endet. Verlängern kostet '+PRICES.extend+' für weitere 30 Tage. Hochstufen geht jederzeit: Du zahlst nur die Differenz und bekommst nur Probetests dazu, die du noch nicht hast. Bezahlen ist in der Beta noch nicht möglich.'),
         h('div',{class:'plans'},
-          plan('Probetest-Pass', PRICES.mock, 'Alle '+MOCKS.length+' Probetests in voller Länge, so oft du willst.', ['Reading, Listening, Writing, Speaking', 'Offizielle Zeiten, Band-Schätzung', 'Auswertung nach Fragetyp']),
-          plan('Komplett-Pass', PRICES.full, 'Alle Probetests und alle Übungsaufgaben, auch neue, sobald sie erscheinen.', ['Alle '+MOCKS.length+' Probetests', 'Alle '+TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length,0)+' Übungsaufgaben', 'Neue Aufgabenpakete inklusive'], true)),
+          plan('Basis-Pass', PRICES.basis, 'Ein Probetest in voller Länge und alle Übungsaufgaben.', ['1 Probetest (Probetest A)', 'Alle '+nTasks()+' Übungsaufgaben', 'Band-Schätzung und Auswertung nach Fragetyp']),
+          plan('Plus-Pass', PRICES.plus, 'Drei Probetests, um deinen Fortschritt zu messen.', ['3 Probetests (A bis C)', 'Alle '+nTasks()+' Übungsaufgaben', 'KI-Bewertung von Writing und Speaking'], true),
+          plan('Komplett-Pass', PRICES.full, 'Alle Probetests, auch neue, sobald sie erscheinen.', ['Alle '+MOCKS.length+' Probetests, neue inklusive', 'Alles aus dem Plus-Pass', 'Gezieltes Training mit neuen KI-Aufgaben'])),
         h('p',{class:'small muted', style:'margin-top:14px'}, 'Du testest Bandsix in der Beta? Gib deinen Beta-Code unter „Mehr“ ein, dann ist alles freigeschaltet.')));
     document.body.append(m); document.addEventListener('keydown', escPaywall);
     const c = m.querySelector('.pw-close'); if (c) c.focus();
@@ -170,7 +178,7 @@
   // Gate every run in one place: mock tests need a pack, training runs keep only free tasks.
   const origStartRun = startRun;
   startRun = function(run){
-    if (run && run.mode==='exam' && !unlocked()){ paywall('Probetests gibt es im Probetest-Pass.'); return; }
+    if (run && run.mode==='exam' && !unlocked()){ paywall('Probetests gibt es in den Pässen.'); return; }
     if (run && run.mode==='train' && !unlocked()){
       const secs = run.secs.map(s=>({...s, units:s.units.filter(u=>isFree(u.type,u.id))})).filter(s=>s.units.length);
       if (!secs.length){ paywall('Diese Aufgabe gehört zum Komplett-Pass.'); return; }
@@ -445,8 +453,8 @@
     const out = [sectionTitle('Probetests', 'Unter echten Bedingungen', 'Reading 50 Fragen · Listening 47 · Writing 12 · Speaking 11. Timer nach offiziellen Vorgaben, Audio nur einmal, Auswertung am Ende. Diese Aufgaben kommen im Training nicht vor.')];
     const open = unlocked();
     if (!open) out.push(h('div',{class:'offer'},
-      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests gibt es im Pass, ab '+PRICES.mock+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer und Band-Schätzung am Ende. Das Training bleibt kostenlos. Bezahlen ist in der Beta noch nicht möglich.')),
-      h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es im Probetest-Pass.')}, 'Pässe ansehen')));
+      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests gibt es im Pass, ab '+PRICES.basis+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer und Band-Schätzung am Ende. Das Training bleibt kostenlos. Bezahlen ist in der Beta noch nicht möglich.')),
+      h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es in den Pässen.')}, 'Pässe ansehen')));
     const hist = store.get('history', []);
     out.push(h('div',{class:'mock-grid'}, MOCKS.map((m,i)=>{
       const last = hist.slice().reverse().find(x=>x.title && (x.title===m.name || x.title.startsWith(m.name+' ·')));
@@ -454,12 +462,12 @@
       return h('article',{class:'mock'},
         h('div',{class:'mock-art', 'aria-hidden':'true'}, h('span',null, m.art||m.id)),
         h('div',{class:'mock-body'},
-          h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null,m.name), h('span',{class:'row', style:'gap:6px'}, open ? null : h('span',{class:'pill lock'}, h('span',{svg:IC_LOCK}), 'Pass'), h('span',{class:'pill'}, m.mins||'ca. 85 Min'))),
+          h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null,m.name), h('span',{class:'row', style:'gap:6px'}, open ? null : h('span',{class:'pill lock'}, h('span',{svg:IC_LOCK}), 'ab '+planForMock(i).name.replace('-Pass','')), h('span',{class:'pill'}, m.mins||'ca. 85 Min'))),
           m.note ? h('p',{class:'small muted'}, m.note) : null,
           last && last.overall!=null ? h('p',{class:'small'}, 'Zuletzt: ', h('b',null,'Band '+last.overall.toFixed(1)), h('span',{class:'muted'}, ' · '+new Date(last.date).toLocaleDateString('de-DE'))) : h('p',{class:'small muted'}, 'Noch nicht gemacht.'),
           kn.length ? h('div',{class:'stack-s'}, h('p',{class:'small', style:'color:var(--warn)'}, kn.length+' Aufgaben kennst du schon aus früheren Übungen.'), (SAMPLE && !AI_OFF) ? (()=>{ const b=h('button',{class:'btn small', onclick:async()=>{ b.disabled=true; try{ const n=await refreshMock(m, name=>{ b.textContent='Ersetze '+name+' …'; }); toast(n+' bekannte Aufgaben ersetzt'); renderHome(); }catch(e){ b.disabled=false; b.textContent='Bekannte durch neue ersetzen (KI)'; toast('Ersetzen hat nicht ganz geklappt, klick nochmal für den Rest.'); renderHome(); } }}, 'Bekannte durch neue ersetzen (KI)'); return b; })() : null) : h('p',{class:'small', style:'color:var(--good)'}, 'Alle Aufgaben sind für dich neu.'),
           open ? h('button',{class:'btn primary', onclick:()=>startRun(buildMock(m))}, 'Kompletten Test starten')
-               : h('button',{class:'btn primary', onclick:()=>paywall(m.name+' freischalten')}, h('span',{class:'btn-ic', svg:IC_LOCK}), 'Freischalten · ab '+PRICES.mock),
+               : h('button',{class:'btn primary', onclick:()=>paywall(m.name+' gibt es ab dem '+planForMock(i).name+'.')}, h('span',{class:'btn-ic', svg:IC_LOCK}), 'Freischalten im '+planForMock(i).name),
           open ? h('div',{class:'mock-parts'}, SECS.map(k=>h('button',{class:'chip-btn sec-'+k, onclick:()=>startRun(buildMock(m,k))}, h('span',{svg:SEC[k].ic}), SEC[k].name)))
                : h('div',{class:'mock-parts'}, SECS.map(k=>h('span',{class:'chip-btn sec-'+k, style:'cursor:default'}, h('span',{svg:SEC[k].ic}), SEC[k].name)))));
     })));
