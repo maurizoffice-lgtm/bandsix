@@ -32,12 +32,9 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-/** The app uses the light look by default; the viewer can switch to dark under "Mehr".
- *  New storage key so earlier dark choices do not carry over (light is the standard look). */
+/** One look everywhere, like the landing page: light sections with dark bands. No theme switch. */
 export function applyTheme() {
-  let t = 'light';
-  try { t = localStorage.getItem('bandsix.look') || 'light'; } catch { /* ignore */ }
-  document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = 'light';
 }
 window.addEventListener('bandsix:theme', applyTheme);
 

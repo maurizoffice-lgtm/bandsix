@@ -666,3 +666,30 @@ select{max-width:100%;min-width:0}
 @media (max-width:980px){.about-grid{grid-template-columns:minmax(0,1fr)}}
 .about-grid .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 @media (max-width:520px){.about-grid table th,.about-grid table td{padding:8px 8px;font-size:13px}}
+
+/* ===== One look everywhere: app views use the landing page's full-width bands ===== */
+.app-bg{display:none}
+body.home-full main{padding-top:0}
+body.home-full #app.wrap{max-width:none;padding-left:0;padding-right:0}
+.band{padding:clamp(28px,4.5vw,64px) 0}
+.band + .band:not(.band-dark){padding-top:clamp(8px,1.5vw,20px)}
+.band-dark + .band{padding-top:clamp(28px,4.5vw,64px)}
+.band-in{max-width:min(1560px,100%);margin:0 auto;padding-left:max(clamp(16px,3.2vw,56px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,3.2vw,56px),env(safe-area-inset-right,0px))}
+.band-in > .sec-head:first-child{margin-top:0}
+.band-dark{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:#fff}
+.band-dark .aurora b{opacity:.55}
+.band-dark > .band-in > .dash-hero,
+.band-dark > .band-in > .stage-hero{background:transparent;box-shadow:none;border-radius:0;padding:clamp(8px,2vw,24px) 0}
+.band-dark > .band-in > .dash-hero > .aurora,
+.band-dark > .band-in > .stage-hero > .aurora{display:none}
+.band-dark .train-nav{margin-top:18px}
+.band-dark .sec-head h2{color:#fff}
+.band-dark .sec-head .muted{color:rgba(255,255,255,.72)}
+.band-dark .eyebrow{color:#a99dff}
+.band-dark .about-part{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12)}
+.band-dark .about-part h3,.band-dark .about-part b{color:#fff}
+.band-dark .about-part p{color:rgba(255,255,255,.66)}
+.band-dark .small.muted,.band-dark p.muted{color:rgba(255,255,255,.66)}
+/* the site footer is dark in the app too, like on the landing page */
+body.in-app .site-foot{background:var(--night);color:rgba(255,255,255,.6);border-top-color:rgba(255,255,255,.08)}
+body.in-app .site-foot .logo-tx{color:#fff}
