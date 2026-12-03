@@ -16,7 +16,6 @@ declare global {
 
 window.APP_NAME = 'bandsix';
 const BASE = import.meta.env.BASE_URL;
-const ENTERED_KEY = 'bandsix.entered';
 
 const landing = document.getElementById('landing')!;
 const appRoot = document.getElementById('appRoot')!;
@@ -47,7 +46,6 @@ async function startApp() {
   appRoot.hidden = false;
   applyTheme();
   document.body.classList.add('in-app');
-  try { localStorage.setItem(ENTERED_KEY, '1'); } catch { /* private mode */ }
   if (location.hash !== '#dashboard') history.replaceState(null, '', '#dashboard');
   window.scrollTo(0, 0);
   if (started) return;
@@ -99,7 +97,7 @@ async function ensureLatest() {
 }
 void ensureLatest();
 
-let entered = false;
-try { entered = localStorage.getItem(ENTERED_KEY) === '1'; } catch { /* ignore */ }
-if (location.hash === '#dashboard' || location.hash === '#app' || (entered && location.hash !== '#start')) void startApp();
+// The plain link always opens the landing page first; only an explicit app hash
+// (set while training, so a reload stays in the app) skips it.
+if (location.hash === '#dashboard' || location.hash === '#app') void startApp();
 else showLanding();
