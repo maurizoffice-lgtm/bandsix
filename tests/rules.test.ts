@@ -57,4 +57,32 @@ describe('training and mock tests', () => {
     expect(claims.length).toBeGreaterThan(0);
     for (const c of claims) expect(c).toBe(free);
   });
+
+  it('landing page numbers match the content (free, total, per section, mocks)', () => {
+    const html = readFileSync('index.html', 'utf8');
+    const total = Object.keys(POOL).reduce((a, t) => a + trainPool(t).length, 0);
+    for (const m of html.matchAll(/Alle (\d+) Übungsaufgaben/g)) expect(Number(m[1])).toBe(total);
+    const mocks = vm.runInContext('MOCKS.length', ctx);
+    for (const m of html.matchAll(/(\d+)(?:<\/b>)? Probetests/g)) expect(Number(m[1])).toBe(mocks);
+    const ext = readFileSync('public/ext/app-ext.js', 'utf8');
+    const FREE_LIMIT = vm.runInNewContext(`(${ext.match(/const FREE_LIMIT = (\{[^}]*\})/)![1]})`) as Record<string, number>;
+    const secs: Record<string, string[]> = { Reading: ['cw', 'daily', 'acad'], Listening: ['lcr', 'lconv', 'lann', 'ltalk'], Writing: ['bas', 'email', 'disc'], Speaking: ['repeat', 'interview'] };
+    for (const [name, types] of Object.entries(secs)) {
+      const free = types.reduce((a, t) => a + Math.min(trainPool(t).length, FREE_LIMIT[t] ?? Infinity), 0);
+      const m = html.match(new RegExp(`<li>${name}: (?:alle )?(\\d+) Aufgaben</li>`));
+      expect(m, name).toBeTruthy();
+      expect(Number(m![1]), name).toBe(free);
+    }
+  });
+
+  it('pass prices on the landing page match the app', () => {
+    const ext = readFileSync('public/ext/app-ext.js', 'utf8');
+    const PRICES = vm.runInNewContext(`(${ext.match(/const PRICES = (\{[^}]*\})/)![1]})`) as Record<string, string>;
+    const html = readFileSync('index.html', 'utf8');
+    for (const [k, v] of Object.entries(PRICES)) {
+      const m = html.match(new RegExp(`data-price="${k}"[^>]*>(?:<b>)?([^<]+)<`));
+      expect(m, k).toBeTruthy();
+      expect(m![1].trim(), k).toBe(v);
+    }
+  });
 });

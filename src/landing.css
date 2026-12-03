@@ -42,7 +42,7 @@
 @keyframes grow{from{width:0}}
 .mc-float{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 12px;font-size:14px;color:#fff}
 .mc-float small{display:block;color:rgba(255,255,255,.65);font-size:12px}
-.mc-1{right:-6px;top:-10px;animation:float 7s ease-in-out infinite reverse}
+.mc-1{right:-6px;top:-44px;animation:float 7s ease-in-out infinite reverse}
 .mc-2{left:-18px;bottom:0;animation:float 9s ease-in-out infinite}
 .mc-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700}
 .mc-ic.ok{background:rgba(63,224,166,.2);color:#3fe0a6}
@@ -129,3 +129,8 @@ body:not(.in-app) .site-foot .logo-mk i{background:#a99dff}body:not(.in-app) .si
 @media (max-width:900px){
   .lp-about-in,.lp-pricing{grid-template-columns:1fr}
 }
+.lp-price-sub{max-width:62ch;color:var(--muted);font-size:17px;margin:-8px 0 30px}
+.lp-price-note{max-width:80ch;color:var(--muted);font-size:14px;margin:22px 0 0}
+.lp-price-note b{color:var(--ink)}
+.sec-tile .sec-meta{display:block;font-size:14px;color:#fff;opacity:.92;margin:2px 0 6px}
+.lp-format-note{max-width:78ch;color:rgba(255,255,255,.72);font-size:15px;margin:26px 0 0}
