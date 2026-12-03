@@ -53,6 +53,9 @@
       const sp = BAR.querySelector('.spacer');
       const nav = h('nav',{class:'topnav', 'aria-label':'Hauptnavigation'}, navButtons('topnav-btn'));
       if (sp) sp.before(nav); else BAR.append(nav);
+      BAR.append(h('div',{class:'exam-switch', role:'group', 'aria-label':'Test wählen'},
+        h('button',{class:'exam-sw on', 'aria-pressed':'true'}, 'TOEFL'),
+        h('button',{class:'exam-sw', onclick:()=>window.dispatchEvent(new CustomEvent('bandsix:exam',{detail:'ielts'}))}, 'IELTS')));
       TABBAR.hidden = false; TABBAR.replaceChildren(...navButtons('tab-btn'));
     } else {
       TABBAR.hidden = true;

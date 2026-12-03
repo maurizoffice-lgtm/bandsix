@@ -732,3 +732,87 @@ h1,h2,h3,h4{letter-spacing:-.035em}
 .prog{background:color-mix(in srgb,var(--sc) 14%,#fff)}
 .prog i{background:linear-gradient(90deg,var(--sc),var(--hot))}
 .band-dark .panel,.band-dark .tcard,.band-dark .stile{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+
+/* ---------- exam choice (TOEFL / IELTS) ---------- */
+.exam-switch{display:inline-flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);margin-left:10px}
+.exam-sw{border:0;background:none;color:rgba(255,255,255,.7);font:700 12.5px/1 var(--f-display);padding:7px 11px;border-radius:9px;cursor:pointer}
+.exam-sw.on{background:#fff;color:var(--night)}
+.exam-sw:not(.on):hover{color:#fff}
+body:not(.in-app) .exam-switch{display:none}
+@media (max-width:760px){.exam-switch{margin-left:auto}}
+.exam-dialog{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(5,6,18,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.exam-dialog[hidden]{display:none}
+.exam-dialog-card{position:relative;width:min(640px,100%);background:#fff;color:var(--ink);border-radius:26px;padding:clamp(22px,4vw,36px);box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
+.exam-dialog-card h2{font-size:clamp(24px,3.4vw,32px);margin:0 0 18px}
+.exam-pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.exam-pick{grid-template-columns:1fr}}
+.exam-pick-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:20px;border-radius:18px;color:#fff;min-height:120px;justify-content:flex-end;box-shadow:0 18px 40px -22px rgba(40,30,120,.7);transition:transform .15s}
+.exam-pick-btn b{font:800 22px/1.1 var(--f-display);letter-spacing:-.03em}
+.exam-pick-btn span{font-size:13.5px;opacity:.85}
+.exam-pick-btn:hover,.exam-pick-btn:focus-visible{transform:translateY(-3px);outline:none}
+.ex-toefl.exam-pick-btn{background:linear-gradient(140deg,#5b4bff,#8b5cf6 60%,#c25cf6)}
+.ex-ielts.exam-pick-btn{background:linear-gradient(140deg,#0e9384,#13a8a0 55%,#ff7a59)}
+.small-note{font-size:13px;color:var(--muted);margin:14px 0 0}
+.lp-choose{background:linear-gradient(180deg,#fbfbfe,#f3f2ff)}
+.exam-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:28px}
+@media (max-width:760px){.exam-cards{grid-template-columns:1fr}}
+.exam-card{position:relative;overflow:hidden;border-radius:26px;padding:clamp(22px,3vw,32px);color:#fff;display:flex;flex-direction:column;gap:10px;box-shadow:0 30px 60px -30px rgba(40,30,120,.6)}
+.exam-card.ex-toefl{background:linear-gradient(150deg,#2a1f8f,#5b4bff 55%,#a35cf6)}
+.exam-card.ex-ielts{background:linear-gradient(150deg,#06463f,#0e9384 55%,#ff7a59)}
+.exam-card h3{font:800 clamp(30px,4vw,42px)/1 var(--f-display);letter-spacing:-.04em;margin:0;color:#fff}
+.exam-sub{margin:0;opacity:.8;font-weight:600}
+.exam-tag{align-self:flex-start;font:700 13px/1 var(--f-display);padding:7px 11px;border-radius:99px;background:rgba(255,255,255,.18)}
+.exam-card ul{margin:6px 0 10px;padding-left:18px;display:grid;gap:6px;font-size:15px;opacity:.92}
+.exam-card .lp-btn{align-self:flex-start;margin-top:auto;background:#fff;color:var(--night)}
+
+/* ---------- IELTS run views ---------- */
+.ig-split{align-items:start}
+.ielts-passage{white-space:normal;font-size:15.5px;line-height:1.65;position:sticky;top:calc(var(--bar-h,64px) + 12px)}
+.ielts-passage .para-l{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--sc);color:#fff;font:700 13px/1 var(--f-display);margin-right:4px}
+.ig-groups{gap:14px}
+.ig-head p{margin:4px 0 0;color:var(--muted)}
+.ig-opts{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--sc) 7%,#fff);border:1px solid color-mix(in srgb,var(--sc) 20%,transparent);font-size:14px}
+.ig-q{padding:12px 14px}
+.ig-q .qt{font-weight:500;line-height:1.9}
+.ig-q.ok{border-color:color-mix(in srgb,var(--good) 50%,transparent)}
+.ig-q.no{border-color:color-mix(in srgb,var(--bad) 50%,transparent)}
+.qn{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:8px;background:var(--sc);color:#fff;font:700 13px/1 var(--f-display);margin-right:4px}
+.ig-gap{font:inherit;font-weight:600;min-width:9em;width:11em;padding:4px 8px;margin:0 4px;border:0;border-bottom:2px solid var(--sc);border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--sc) 9%,#fff);color:var(--ink)}
+.ig-gap:focus{outline:2px solid color-mix(in srgb,var(--sc) 40%,transparent)}
+.ig-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ig-sel{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--sc) 35%,var(--line));background:#fff;min-width:70px}
+.opts-row{flex-direction:row;flex-wrap:wrap}
+.opts-row .opt{width:auto;flex:1 1 120px;justify-content:center;font-weight:600}
+.ig-nav{align-self:flex-start}
+.ig-player .row{align-items:center}
+.ig-now{color:var(--sc);font-weight:600;min-height:1.2em}
+.ig-text{width:100%;font:inherit;font-size:15.5px;line-height:1.6;padding:14px 16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--sc) 25%,var(--line));background:#fff;color:var(--ink);resize:vertical}
+.wc.ok{color:var(--good);font-weight:700}
+.ig-chartbox{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--line)}
+.ig-chart{width:100%;height:auto}
+.ig-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}
+.ig-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ig-pies{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+.ig-pie{width:200px;height:200px}
+.ig-process{margin:0;padding-left:0;list-style:none;counter-reset:st;display:grid;gap:8px}
+.ig-process li{counter-increment:st;position:relative;padding:10px 12px 10px 46px;border-radius:12px;background:color-mix(in srgb,var(--sc) 7%,#fff);border:1px solid color-mix(in srgb,var(--sc) 18%,transparent)}
+.ig-process li::before{content:counter(st);position:absolute;left:12px;top:9px;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:var(--sc);color:#fff;font:700 12px/1 var(--f-display)}
+.ig-cue ul{margin:6px 0;padding-left:18px}
+.ig-big-clock{font:800 48px/1 var(--f-display);letter-spacing:-.04em;color:var(--sc)}
+.ig-live{min-height:60px;white-space:pre-wrap}
+.input{font:inherit;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);min-width:0}
+.skill-row{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(80px,2fr) auto auto;gap:12px;align-items:center}
+@media (max-width:560px){.skill-row{grid-template-columns:1fr auto}.skill-row .meter{grid-column:1/-1}}
+.ilist{position:relative}
+.ilist summary{list-style:none}
+.ilist summary::-webkit-details-marker{display:none}
+.ilist-in{position:absolute;z-index:6;left:0;bottom:calc(100% + 6px);width:min(320px,80vw);max-height:300px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);padding:6px;display:grid;gap:2px}
+.ilist-btn{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;font-size:14px}
+.ilist-btn:hover{background:var(--surface-2)}
+.review summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.review[open] summary{margin-bottom:12px}
+.ielts-note{max-width:90ch}
+@media (max-width:860px){.ielts-passage{position:static}}
+.run-view[class*="sec-"]{color:var(--ink)}
+.dockind{text-transform:none;letter-spacing:-.01em;font:700 14px/1.3 var(--f-display);color:var(--sc)}
+body .lp-kicker{text-transform:none;letter-spacing:-.01em;font-family:var(--f-display);font-size:16px}

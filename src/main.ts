@@ -6,6 +6,7 @@ import './theme.css';
 import './landing.css';
 import { createRuntime } from './runtime';
 import { LEGACY_FILES } from './generated/legacy-files';
+import { IELTS_FILES } from './generated/ielts-files';
 
 declare global {
   interface Window {
@@ -18,6 +19,11 @@ window.APP_NAME = 'bandsix';
 const BASE = import.meta.env.BASE_URL;
 
 const IN_APP_KEY = 'bandsix.inApp';
+const EXAM_KEY = 'bandsix.exam';
+type Exam = 'toefl' | 'ielts';
+function storedExam(): Exam | null {
+  try { const v = localStorage.getItem(EXAM_KEY); return v === 'toefl' || v === 'ielts' ? v : null; } catch { return null; }
+}
 const landing = document.getElementById('landing')!;
 const appRoot = document.getElementById('appRoot')!;
 
@@ -38,8 +44,16 @@ export function applyTheme() {
 }
 window.addEventListener('bandsix:theme', applyTheme);
 
-let started = false;
-async function startApp() {
+let started: Exam | null = null;
+async function startApp(exam?: Exam) {
+  const want: Exam = exam || storedExam() || 'toefl';
+  try { localStorage.setItem(EXAM_KEY, want); } catch { /* storage blocked */ }
+  // The two trainers share the page; switching after one has loaded needs a fresh page.
+  if (started && started !== want) {
+    try { sessionStorage.setItem(IN_APP_KEY, '1'); } catch { /* ignore */ }
+    location.reload();
+    return;
+  }
   landing.hidden = true;
   appRoot.hidden = false;
   applyTheme();
@@ -49,16 +63,16 @@ async function startApp() {
   try { sessionStorage.setItem(IN_APP_KEY, '1'); } catch { /* storage blocked */ }
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo(0, 0);
+  document.body.dataset.exam = want;
   if (started) return;
-  started = true;
+  started = want;
   window.claude = createRuntime();
-  const files = LEGACY_FILES;
   // Cache-bust with the build id so a new deploy is picked up immediately.
   const v = `?v=${__BUILD_ID__}`;
-  await Promise.all([
-    ...files.map((f) => loadScript(`${BASE}legacy/${f}${v}`)),
-    loadScript(`${BASE}ext/app-ext.js${v}`),
-  ]);
+  const urls = want === 'ielts'
+    ? [...IELTS_FILES.map((f) => `${BASE}ielts/${f}`), `${BASE}ielts/ielts-app.js`]
+    : [...LEGACY_FILES.map((f) => `${BASE}legacy/${f}`), `${BASE}ext/app-ext.js`];
+  await Promise.all(urls.map((u) => loadScript(u + v)));
   window.scrollTo(0, 0);
 }
 
@@ -69,7 +83,29 @@ function showLanding() {
   document.body.classList.remove('in-app');
 }
 
-document.querySelectorAll<HTMLElement>('[data-enter]').forEach((b) => b.addEventListener('click', () => void startApp()));
+const dialog = document.getElementById('examDialog');
+function closeDialog() { if (dialog) dialog.hidden = true; }
+function openDialog() {
+  if (!dialog) { void startApp(); return; }
+  dialog.hidden = false;
+  dialog.querySelector<HTMLElement>('[data-pick]')?.focus();
+}
+dialog?.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const pick = t.closest<HTMLElement>('[data-pick]');
+  if (pick) { closeDialog(); void startApp(pick.dataset.pick as Exam); return; }
+  if (t === dialog || t.closest('[data-close]')) closeDialog();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDialog(); });
+document.querySelectorAll<HTMLElement>('[data-enter]').forEach((b) => b.addEventListener('click', () => {
+  const ex = b.dataset.exam as Exam | undefined;
+  if (ex) void startApp(ex); else openDialog();
+}));
+// Switching the test inside the app (TOEFL <-> IELTS).
+window.addEventListener('bandsix:exam', (e) => {
+  const ex = (e as CustomEvent).detail as Exam;
+  if (ex === 'toefl' || ex === 'ielts') void startApp(ex);
+});
 document.querySelectorAll<HTMLAnchorElement>('.logo').forEach((a) =>
   a.addEventListener('click', (e) => {
     e.preventDefault();
