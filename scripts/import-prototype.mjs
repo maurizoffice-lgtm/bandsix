@@ -15,7 +15,7 @@ const strip = (s) => s.replace(/^\s*<script>\s*/, '').replace(/\s*<\/script>\s*$
 const content = [
   'c1_reading.js', 'c2_listening.js', 'c3_ws.js', 'c4_train.js', 'c5_listen2.js',
   'c6_mock_items.js', 'c7_mock_lcr_a.js', 'c8_mock_c.js', 'c9_mock_lcr_c.js', 'c10_mock_d.js',
-  'c11_mock_lcr_d.js', 'c12_mock_bas.js', 'c13_speaking_extra.js', 'c14_train_new.js',
+  'c11_mock_lcr_d.js', 'c12_mock_bas.js', 'c13_speaking_extra.js', 'c14_train_new.js', 'c15_mock_e.js',
 ];
 for (const f of content) writeFileSync(`${OUT}/${f}`, strip(readFileSync(`${SRC}/${f}`, 'utf8')));
 

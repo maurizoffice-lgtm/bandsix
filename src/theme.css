@@ -515,10 +515,10 @@ tr.locked td:first-child{opacity:.55}
 /* paywall dialog */
 .paywall{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(5,6,18,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:pwIn .2s ease}
 @keyframes pwIn{from{opacity:0}to{opacity:1}}
-.paywall-card{position:relative;width:min(820px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:26px;padding:clamp(22px,3.5vw,40px);box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
+.paywall-card{position:relative;width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:26px;padding:clamp(22px,3.5vw,40px);box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
 .paywall-card h2{font-size:clamp(24px,3vw,34px);margin:6px 0 8px;letter-spacing:-.03em}
 .pw-close{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
-.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
 .plan{position:relative;display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
 .plan.featured{border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent),0 24px 50px -24px color-mix(in srgb,var(--accent) 70%,transparent)}
 .plan h3{margin:0;font-size:19px}

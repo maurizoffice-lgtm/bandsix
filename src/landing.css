@@ -113,7 +113,7 @@ body:not(.in-app) .site-foot .logo-mk i{background:#a99dff}body:not(.in-app) .si
 .lp-about .lp-h2{margin-bottom:0}
 .lp-about-copy p{font-size:clamp(16px,1.3vw,19px);line-height:1.6;color:var(--ink);margin:0 0 18px}
 .lp-about-copy .lp-note{font-size:14px;color:var(--muted);padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
-.lp-pricing{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.lp-pricing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;align-items:stretch}
 .price-card{position:relative;display:flex;flex-direction:column;gap:12px;padding:30px 28px;border-radius:26px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .price-card h3{font-size:22px;margin:0}
 .price-card p{color:var(--muted);margin:0}
@@ -134,3 +134,4 @@ body:not(.in-app) .site-foot .logo-mk i{background:#a99dff}body:not(.in-app) .si
 .lp-price-note b{color:var(--ink)}
 .sec-tile .sec-meta{display:block;font-size:14px;color:#fff;opacity:.92;margin:2px 0 6px}
 .lp-format-note{max-width:78ch;color:rgba(255,255,255,.72);font-size:15px;margin:26px 0 0}
+@media (max-width:1180px) and (min-width:901px){.lp-pricing{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:30px}}

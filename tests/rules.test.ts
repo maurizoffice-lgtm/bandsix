@@ -63,7 +63,10 @@ describe('training and mock tests', () => {
     const total = Object.keys(POOL).reduce((a, t) => a + trainPool(t).length, 0);
     for (const m of html.matchAll(/Alle (\d+) Übungsaufgaben/g)) expect(Number(m[1])).toBe(total);
     const mocks = vm.runInContext('MOCKS.length', ctx);
-    for (const m of html.matchAll(/(\d+)(?:<\/b>)? Probetests/g)) expect(Number(m[1])).toBe(mocks);
+    // total-count claims only; tier cards name their own smaller counts
+    const totalClaims = [...html.matchAll(/(?:<b>(\d+)<\/b>|Alle (\d+)) Probetests/g)];
+    expect(totalClaims.length).toBeGreaterThan(0);
+    for (const m of totalClaims) expect(Number(m[1] ?? m[2])).toBe(mocks);
     const ext = readFileSync('public/ext/app-ext.js', 'utf8');
     const FREE_LIMIT = vm.runInNewContext(`(${ext.match(/const FREE_LIMIT = (\{[^}]*\})/)![1]})`) as Record<string, number>;
     const secs: Record<string, string[]> = { Reading: ['cw', 'daily', 'acad'], Listening: ['lcr', 'lconv', 'lann', 'ltalk'], Writing: ['bas', 'email', 'disc'], Speaking: ['repeat', 'interview'] };
