@@ -6,8 +6,8 @@
   --good:#0f8a5f; --good-soft:#e3f6ee; --bad:#d23b3b; --bad-soft:#fdeaea; --warn:#b46a00; --warn-soft:#fff3dc;
   --sec-r:#0e9384; --sec-l:#7a5af8; --sec-w:#e8590c; --sec-s:#e0457b;
   --night:#0b0d1f;
-  --f-display:"Bricolage Grotesque Variable","Inter Variable",system-ui,sans-serif;
-  --f-body:"Inter Variable",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-display:"Sora Variable",system-ui,sans-serif;
+  --f-body:"Plus Jakarta Sans Variable",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono Variable",ui-monospace,Menlo,monospace;
   --r:16px; --r-lg:24px;
   --shadow:0 1px 2px rgba(14,16,36,.04),0 8px 24px -12px rgba(14,16,36,.12);
@@ -668,7 +668,7 @@ select{max-width:100%;min-width:0}
 @media (max-width:520px){.about-grid table th,.about-grid table td{padding:8px 8px;font-size:13px}}
 
 /* ===== One look everywhere: app views use the landing page's full-width bands ===== */
-.app-bg{display:none}
+/* light sections show the animated light background (app-bg) behind them */
 body.home-full main{padding-top:0}
 body.home-full #app.wrap{max-width:none;padding-left:0;padding-right:0}
 .band{padding:clamp(28px,4.5vw,64px) 0}
@@ -693,3 +693,42 @@ body.home-full #app.wrap{max-width:none;padding-left:0;padding-right:0}
 /* the site footer is dark in the app too, like on the landing page */
 body.in-app .site-foot{background:var(--night);color:rgba(255,255,255,.6);border-top-color:rgba(255,255,255,.08)}
 body.in-app .site-foot .logo-tx{color:#fff}
+/* the light sections get the lively white of the earlier training pages instead of the warm grey */
+body.in-app{--bg:#fbfbfe}
+body.home-full .app-bg b:nth-child(1){top:4vmax}
+body.home-full .app-bg b:nth-child(2){top:22vmax}
+
+/* ---------- own look v2: distinct typography, colourful cards (no warm-grey defaults) ---------- */
+:root,:root[data-theme]{
+  --f-display:"Sora Variable",system-ui,sans-serif;
+  --f-body:"Plus Jakarta Sans Variable",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --surface-2:#f2f1ff; --line:#e3e1f6; --muted:#555a7c; --accent-soft:#ecebff;
+  --sc:var(--accent);
+}
+body{font-family:var(--f-body)}
+h1,h2,h3,h4{letter-spacing:-.035em}
+.sec-reading{--sc:var(--sec-r)} .sec-listening{--sc:var(--sec-l)} .sec-writing{--sc:var(--sec-w)} .sec-speaking{--sc:var(--sec-s)}
+/* small labels: no tiny tracked capitals, but bold coloured display type */
+.eyebrow,.tcard-txt b,.tsec-fact small,.ets-badge,.ets-band small,.pk-group small,.helper-group>b,.stage-kicker,.lp-kicker,.rec-tag,.plan-flag,.price-flag{text-transform:none;letter-spacing:-.01em;font-family:var(--f-display);font-weight:700}
+.eyebrow{font-size:14px;color:var(--sc)}
+.stage-kicker{font-size:14px}
+.lp-kicker{font-size:16px}
+.tsec-fact small{font-size:13.5px;color:#fff;opacity:.85}
+.tsec-fact b{font-family:var(--f-display)}
+.tcard-txt b{display:inline-flex;align-items:center;gap:7px;font-size:14px;color:var(--sc);margin-bottom:4px}
+.tcard-txt b::before{content:"";width:9px;height:9px;border-radius:3px;background:linear-gradient(135deg,var(--sc),var(--hot))}
+.ets-badge{font-size:12.5px;background:color-mix(in srgb,var(--sc) 16%,transparent);color:var(--sc)}
+.ets-band small,.pk-group small,.helper-group>b{font-size:13px;color:var(--sc)}
+/* cards: tinted, with a colour edge and coloured depth */
+.tcard,.stile,.rec{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--sc) 24%,transparent);background:linear-gradient(165deg,color-mix(in srgb,var(--sc) 11%,#fff) 0%,#fff 48%,color-mix(in srgb,var(--sc) 5%,#fff) 100%);box-shadow:0 1px 0 #fff inset,0 22px 44px -26px color-mix(in srgb,var(--sc) 70%,transparent)}
+.tcard::before,.stile::before,.rec::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--sc),color-mix(in srgb,var(--sc) 40%,var(--hot)))}
+.tcard:hover,.stile:hover,.rec:hover{transform:translateY(-4px);box-shadow:0 1px 0 #fff inset,0 30px 54px -24px color-mix(in srgb,var(--sc) 80%,transparent)}
+.tcard-ic,.stile-ic{background:linear-gradient(135deg,var(--sc),color-mix(in srgb,var(--sc) 55%,var(--hot)))!important;color:#fff!important;box-shadow:0 8px 18px -8px var(--sc)}
+.tcard h3{font-size:21px}
+.tcard-ets,.ets-band{background:color-mix(in srgb,var(--sc) 8%,#fff);border:1px solid color-mix(in srgb,var(--sc) 22%,transparent)}
+.ets-crit{background:linear-gradient(120deg,color-mix(in srgb,var(--sc) 12%,#fff),#fff 70%);border:1px solid color-mix(in srgb,var(--sc) 26%,transparent);box-shadow:0 18px 40px -28px color-mix(in srgb,var(--sc) 70%,transparent)}
+.ets-type{background:color-mix(in srgb,var(--sc) 7%,#fff)}
+.panel,.howto,.phrase-kit{border-color:color-mix(in srgb,var(--sc) 20%,var(--line));background:linear-gradient(165deg,color-mix(in srgb,var(--sc) 6%,#fff),#fff 60%);box-shadow:0 20px 44px -30px color-mix(in srgb,var(--sc) 60%,transparent)}
+.prog{background:color-mix(in srgb,var(--sc) 14%,#fff)}
+.prog i{background:linear-gradient(90deg,var(--sc),var(--hot))}
+.band-dark .panel,.band-dark .tcard,.band-dark .stile{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
