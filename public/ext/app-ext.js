@@ -428,17 +428,21 @@
         h('div',{class:'callout'}, h('b',null,'Was Unis meist verlangen: '), 'Viele Master-Programme in Großbritannien wollen rund 100 bis 110 Punkte auf der alten Skala, also ungefähr Band 5 bis 5,5 (C1), oft mit Mindestwerten pro Teil. Maßgeblich ist immer die Vorgabe der jeweiligen Uni.'))));
     // value proposition
     const nItems = TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length, 0);
+    const FT = freeTotals();
+    const AI = SAMPLE && !AI_OFF;
+    const SELF_RATE = 'Beim Sprechen misst der Trainer dein Tempo, wie schnell du anfängst und wie lange du pausierst. Die Aussprache wird nicht bewertet.';
     const FEAT = [
-      ['⏱','Probetests wie im echten Test', MOCKS.length+' komplette Probetests in voller Länge mit offiziellen Zeiten, Audio nur einmal und Band-Schätzung am Ende. Ihre Aufgaben kommen im Training nie vor.'],
-      ['◎','Training für alle elf Aufgabentypen', nItems+' Übungsaufgaben auf dem Niveau des schweren zweiten Blocks, jede mit Lösung und Erklärung auf Deutsch.'+((SAMPLE && !AI_OFF) ? ' Neue Aufgaben schreibt die KI auf Knopfdruck.' : '')],
-      (SAMPLE && !AI_OFF) ? ['✎','Writing und Speaking mit KI-Bewertung', 'Bewertung nach den offiziellen ETS-Rastern von 0 bis 5, mit Korrekturen, verbesserter Beispielversion und Messung deines Sprechtempos.'] : ['✎','Writing und Speaking nach ETS-Raster', 'Du bewertest dich Punkt für Punkt nach den offiziellen Rastern von 0 bis 5. Beim Sprechen misst der Trainer dein Tempo und deine Pausen.'],
-      ['⚑','Deine Schwächen gezielt trainieren', 'Der Trainer merkt sich jede Antwort, erkennt die Fragetypen und Fehlermuster, die dich am meisten kosten, und stellt passende Aufgaben zusammen.'],
-      ['✦','Redemittel und offizielle Kriterien', 'Formulierungshilfen für E-Mail, Diskussion und Interview direkt neben der Aufgabe, dazu die ETS-Kriterien für jede Bewertung.'],
-      ['↻','Fortschritt, der nicht verloren geht', 'Jede Antwort wird laufend in diesem Browser gespeichert. Unter Fortschritt siehst du Trefferquoten, Noten und alte Versuche. Unter „Einstellungen“ sicherst du alles als Datei.']];
+      ['⏱','Probetests in voller Länge', MOCKS.length+' Probetests mit genau dem Umfang des echten Tests: Reading 50 Fragen, Listening 47, Writing 12, Speaking 11. Die Zeit läuft wie in der Prüfung, jede Aufnahme spielt nur einmal, und am Ende bekommst du ein geschätztes Band von 1 bis 6 pro Teil. Keine Probetest-Aufgabe kommt im Training vor, du kennst also keine Frage vorher. Probetests sind in den Pässen enthalten.'],
+      ['◎','Training für alle elf Aufgabentypen', nItems+' eigene Übungsaufgaben, davon '+FT.free+' gratis, auf dem Niveau des schwereren zweiten Testblocks (C1 bis C2). Nach „Antwort prüfen“ siehst du die Lösung und auf Deutsch, warum sie stimmt und warum die naheliegende Falle falsch ist.'+(AI ? ' Weitere Aufgaben desselben Typs erstellt die KI auf Knopfdruck.' : '')],
+      AI ? ['✎','Writing und Speaking mit KI-Bewertung', 'Eine KI bewertet E-Mail, Diskussionsbeitrag und Interviewantworten mit 0 bis 5 Punkten, angelehnt an die von ETS veröffentlichten Kriterien. Du bekommst Korrekturen und eine verbesserte Fassung deiner Antwort. '+SELF_RATE]
+         : ['✎','Writing und Speaking selbst bewerten', 'Du bewertest E-Mail, Diskussionsbeitrag und Interviewantworten Kriterium für Kriterium mit 0 bis 5 Punkten, angelehnt an die von ETS veröffentlichten Kriterien. '+SELF_RATE],
+      ['⚑','Fehlerheft und Schwächen-Training', 'Jede geprüfte Antwort wird einem Fragetyp zugeordnet, zum Beispiel Inferenz, Vokabel oder Detail. Aus deinen letzten 30 Antworten je Fragetyp ermittelt der Trainer deine drei schwächsten und stellt dazu Aufgaben zusammen, bevorzugt solche, die du noch nicht bearbeitet hast. Ins Fehlerheft kommen kurze Aufgaben schon bei einem Fehler, lange (ab 5 Fragen) unter 80 % richtig.'],
+      ['✦','Formulierungshilfen und Kriterien', 'Bei E-Mail, Diskussion und Interview stehen englische Wendungen direkt neben der Aufgabe, nach Zweck sortiert, etwa „begründen“ oder „Beispiel bringen“. Bei allen Aufgaben, die mit 0 bis 5 Punkten bewertet werden (E-Mail, Diskussion, Nachsprechen, Interview), siehst du, worauf es für 4 und 5 Punkte ankommt.'],
+      ['↻','Fortschritt bleibt gespeichert', 'Jede Antwort wird sofort in diesem Browser gespeichert. Unter „Fortschritt“ siehst du Trefferquoten je Teil, deine Bewertungen und frühere Versuche. Unter „Einstellungen“ exportierst du alles als Datei und liest es auf einem anderen Gerät wieder ein.']];
     out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
     out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
-    out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
-    out.push(...etsLinks());
+    out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden und von ETS weder unterstützt noch genehmigt. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
+    out.push(...offerList());
     return out;
   }
 
@@ -799,18 +803,20 @@
     out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, '← Zur Bandsix-Startseite')));
     return out;
   }
-  /* official free ETS materials, shown at the end of the Start tab */
-  function etsLinks(){
-    const out = [];
-    out.push(sectionTitle('Material', 'Offizielle Übungsmaterialien von ETS (kostenlos)'));
-    const L = (t, u, d) => h('a',{class:'panel', href:u, target:'_blank', rel:'noopener', style:'display:block;text-decoration:none;color:inherit'}, h('b',null,t), h('div',{class:'small muted'}, d));
+  /* everything Bandsix offers for TOEFL, shown at the end of the Start tab */
+  function offerList(){
+    const FT = freeTotals();
+    const out = [sectionTitle('Angebot', 'Alles, was Bandsix für den TOEFL bietet', 'Jeder Pass gilt 30 Tage und endet von selbst, kein Abo. Die Pässe sind bald erhältlich.')];
+    const row = (name, price, desc, cur) => h('div',{class:'panel offer-row'+(cur?' offer-cur':'')},
+      h('div',null, h('b',null,name), h('div',{class:'small muted'}, desc)),
+      h('span',{class:'offer-price'}, price));
     out.push(h('div',{class:'stack-s'},
-      L('Full-Length Practice Test 1 (PDF)', 'https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-1.pdf', 'Kompletter offizieller Übungstest von ETS. Mach ihn am Stück mit Stoppuhr, die Lösungen stehen im PDF.'),
-      L('Test Prep Planner und Sampler-Test', 'https://ets.org/toefl/ibt/prepare', 'Kostenloser 8-Wochen-Lernplan und Sampler. Auf der Seite von ETS nach „Test Prep Planner“ und „sampler“ suchen.'),
-      L('Kostenlose Online-Übung (2023)', 'https://rt.ets.org/toeflsvr/tpServerRoot/wb/toeflFreePractice2023/start.html', 'Offizielle Online-Übung von ETS, vermutlich noch im alten Format.'),
-      L('Kostenlose Listening-Übung', 'https://www.ets.org/s/toefl/free-practice/listening.html', 'Offizielle Hörübung von ETS, vermutlich noch im alten Format.'),
-      L('Webinare von ETS', 'https://www.ets.org/toefl/test-takers/ibt/prepare/webinar.html', 'Ob und wie viel kostenlos ist, steht nicht auf der Seite.')));
-    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Tipp: Mach den ETS-Test unter Testbedingungen, werte ihn mit den Bandtabellen auf der Startseite aus und übe die Schwächen danach gezielt hier im Training. Die ETS-Inhalte sind urheberrechtlich geschützt und deshalb nur verlinkt.'));
+      row('Gratis', '0 €', FT.free+' Übungsaufgaben aus allen vier Teilen, mit Lösung und Erklärung auf Deutsch.', !unlocked()),
+      row('Basis-Pass', PRICES.basis, '1 Probetest in voller Länge und alle '+FT.all+' Übungsaufgaben.'),
+      row('Plus-Pass', PRICES.plus, '3 Probetests, alle '+FT.all+' Übungsaufgaben, KI-Bewertung von Writing und Speaking.'),
+      row('Komplett-Pass', PRICES.full, 'Alle '+MOCKS.length+' Probetests, neue inklusive, und neue KI-Aufgaben für deine Schwächen.'),
+      row('Verlängerung', PRICES.extend, 'Jeder Pass um weitere 30 Tage. Hochstufen kostet nur die Differenz.')));
+    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Für IELTS Academic gibt es ein eigenes Training mit eigenen Pässen zu denselben Preisen. Du wählst es auf der ', h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, 'Startseite'), '.'));
     return out;
   }
 

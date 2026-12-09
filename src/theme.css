@@ -814,3 +814,9 @@ body:not(.in-app) .exam-label{display:none}
 .run-view[class*="sec-"]{color:var(--ink)}
 .dockind{text-transform:none;letter-spacing:-.01em;font:700 14px/1.3 var(--f-display);color:var(--sc)}
 body .lp-kicker{text-transform:none;letter-spacing:-.01em;font-family:var(--f-display);font-size:16px}
+
+/* own offer list at the end of the Start tab */
+.offer-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px}
+.offer-row .small{margin-top:2px}
+.offer-price{font:700 18px/1 var(--f-display);white-space:nowrap}
+.offer-cur{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
