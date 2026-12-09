@@ -231,6 +231,9 @@ textarea{border-radius:var(--r);font-size:16px}
 .foot-in p{max-width:80ch;margin:0}
 .logo-sm{font-size:16px}.logo-sm .logo-mk{height:16px}.logo-sm .logo-mk i{width:2.5px}
 .foot-meta{opacity:.75}
+.foot-links{display:flex;flex-wrap:wrap;gap:6px 18px}
+.foot-links a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.site-foot .foot-links a:hover{color:var(--accent)}
 body.in-app .site-foot{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 body.in-run .site-foot{display:none}
 

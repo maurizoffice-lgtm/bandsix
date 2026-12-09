@@ -432,13 +432,13 @@
     const FEAT = [
       ['⏱','Probetests wie im echten Test', MOCKS.length+' komplette Probetests in voller Länge mit offiziellen Zeiten, Audio nur einmal und Band-Schätzung am Ende. Ihre Aufgaben kommen im Training nie vor.'],
       ['◎','Training für alle elf Aufgabentypen', nItems+' Übungsaufgaben auf dem Niveau des schweren zweiten Blocks, jede mit Lösung und Erklärung auf Deutsch.'+((SAMPLE && !AI_OFF) ? ' Neue Aufgaben schreibt die KI auf Knopfdruck.' : '')],
-      (SAMPLE && !AI_OFF) ? ['✎','Writing und Speaking mit KI-Bewertung', 'Bewertung nach den offiziellen ETS-Rastern von 0 bis 5, mit Korrekturen, verbesserter Beispielversion und Messung deines Sprechtempos.'] : ['✎','Writing und Speaking nach ETS-Raster', 'Du bewertest dich Punkt für Punkt nach den offiziellen Rastern von 0 bis 5. Beim Sprechen misst der Trainer dein Tempo und deine Pausen.'],
+      (SAMPLE && !AI_OFF) ? ['✎','Writing und Speaking mit KI-Bewertung', 'Bewertung von 0 bis 5, angelehnt an die von ETS veröffentlichten Bewertungskriterien, mit Korrekturen, verbesserter Beispielversion und Messung deines Sprechtempos.'] : ['✎','Writing und Speaking nach ETS-Kriterien', 'Du bewertest dich Punkt für Punkt von 0 bis 5, angelehnt an die von ETS veröffentlichten Kriterien. Beim Sprechen misst der Trainer dein Tempo und deine Pausen.'],
       ['⚑','Deine Schwächen gezielt trainieren', 'Der Trainer merkt sich jede Antwort, erkennt die Fragetypen und Fehlermuster, die dich am meisten kosten, und stellt passende Aufgaben zusammen.'],
-      ['✦','Redemittel und offizielle Kriterien', 'Formulierungshilfen für E-Mail, Diskussion und Interview direkt neben der Aufgabe, dazu die ETS-Kriterien für jede Bewertung.'],
+      ['✦','Redemittel und Bewertungskriterien', 'Formulierungshilfen für E-Mail, Diskussion und Interview direkt neben der Aufgabe, dazu die ETS-Kriterien für jede Bewertung.'],
       ['↻','Fortschritt, der nicht verloren geht', 'Jede Antwort wird laufend in diesem Browser gespeichert. Unter Fortschritt siehst du Trefferquoten, Noten und alte Versuche. Unter „Einstellungen“ sicherst du alles als Datei.']];
     out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
     out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
-    out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
+    out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden und von ETS weder unterstützt noch genehmigt. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
     out.push(...etsLinks());
     return out;
   }
@@ -530,9 +530,9 @@
       bands:[['Band 5–5,5 (C1)','Du verstehst lange, komplexe Texte, auch Meinungen, die nur angedeutet werden.'],['Band 6 (C2)','Du verstehst ein breites Spektrum langer, komplexer Texte, auch feine Stilunterschiede und unausgesprochene Bedeutung.']]},
     listening: {how:'Adaptiv in zwei Blöcken wie Reading. Jede Aufnahme läuft nur einmal. Aus deinen Punkten wird ein Band von 1 bis 6 in halben Schritten.',
       bands:[['Band 5–5,5 (C1)','Du erkennst Haltung, Stimmung und Absicht an Hinweisen und folgst den meisten Vorlesungen und Diskussionen mühelos.'],['Band 6 (C2)','Du ziehst passende Schlüsse, auch wenn etwas nicht ausdrücklich gesagt wird.']]},
-    writing: {how:'E-Mail und Diskussion werden einzeln nach dem offiziellen Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
+    writing: {how:'E-Mail und Diskussion werden laut ETS einzeln nach einem Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
       bands:[['Band 5 (C1)','Du nutzt ein breites Spektrum komplexer Satzstrukturen passend und flexibel und kannst auch starken Widerspruch diplomatisch ausdrücken.'],['Band 6 (C2)','Du beherrschst einen breiten Wortschatz sicher, auch idiomatische Wendungen.']]},
-    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird einzeln nach dem offiziellen Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
+    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird laut ETS einzeln nach einem Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
       bands:[['Band 5 (C1)','Du sprichst flüssig und spontan, fast mühelos.'],['Band 6 (C2)','Du sprichst auch länger natürlich, mühelos und ohne Stocken.']]}
   };
   const ETS_TYPE = {
@@ -548,13 +548,13 @@
   function etsSecPanel(sk){
     const E = ETS_SEC[sk];
     return h('div',{class:'ets-crit'},
-      h('div',{class:'ets-head'}, h('span',{class:'ets-badge'},'Offiziell von ETS'), h('b',null,'So wird '+SEC[sk].name+' bewertet')),
+      h('div',{class:'ets-head'}, h('span',{class:'ets-badge'},'Laut ETS'), h('b',null,'So wird '+SEC[sk].name+' bewertet')),
       h('p',null, E.how),
       h('div',{class:'ets-bands'}, E.bands.map(([b,t])=>h('div',{class:'ets-band'}, h('small',null,b), h('span',null,t)))));
   }
   function etsTypeBlock(t){
     const C = ETS_TYPE[t]; if (!C) return null;
-    return h('details',{class:'ets-type'}, h('summary',null,'ETS-Raster: so bekommst du 5 von 5'),
+    return h('details',{class:'ets-type'}, h('summary',null,'Kriterien laut ETS: so bekommst du 5 von 5'),
       h('ul',null, C.five.map(x=>h('li',null,x))),
       h('p',{class:'small muted'}, h('b',null,'4 von 5: '), C.four));
   }
@@ -650,7 +650,7 @@
       h('div',{class:'tcard-txt'},
         h('div',null, h('b',null,'So läuft es'), h('p',null, T.de)),
         h('div',null, h('b',null,'Das trainierst du'), h('p',null, TRAINS[t]||'')),
-        ETS_POINTS[t] ? h('div',{class:'tcard-ets'}, h('b',null,'Offizielle Bewertung (ETS)'), h('p',null, ETS_POINTS[t])) : null),
+        ETS_POINTS[t] ? h('div',{class:'tcard-ets'}, h('b',null,'So bewertet ETS'), h('p',null, ETS_POINTS[t])) : null),
       etsTypeBlock(t),
       PHRASES[t] ? h('details',{class:'ets-type pk-menu'}, h('summary',null,'Formulierungshilfe und Tipps'), phraseKit(t, true)) : null,
       h('div',{class:'tcard-foot'},
