@@ -41,7 +41,7 @@ const css = shell.match(/<style>([\s\S]*?)<\/style>/)[1];
 writeFileSync('src/generated/prototype.css', css);
 // IELTS content: prototype/ielts/i_*.js, loaded after a tiny pool helper and before public/ielts/ielts-app.js.
 mkdirSync('public/ielts/content', { recursive: true });
-const ieltsOrder = ['i_train_reading.js', 'i_train_listening.js', 'i_train_ws.js', 'i_mockA_listening.js', 'i_mockA_rws.js', 'i_mockB_listening.js', 'i_mockB_rws.js'];
+const ieltsOrder = ['i_train_reading.js', 'i_train_listening.js', 'i_train_ws.js', 'i_mockA_listening.js', 'i_mockA_rws.js', 'i_mockB_listening.js', 'i_mockB_rws.js', 'i_mockC_listening.js', 'i_mockC_rws.js'];
 const ieltsFiles = ieltsOrder.filter((f) => readdirSync('prototype/ielts').includes(f));
 writeFileSync('public/ielts/content/pool.js', 'window.IELTS_POOL = {};\nwindow.IELTS_ADD = function (type, items) { (window.IELTS_POOL[type] = window.IELTS_POOL[type] || []).push(...items); };\n');
 for (const f of ieltsFiles) writeFileSync(`public/ielts/content/${f}`, readFileSync(`prototype/ielts/${f}`, 'utf8'));
