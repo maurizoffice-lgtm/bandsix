@@ -1,0 +1,14 @@
+# Security headers for Cloudflare Pages (ignored by GitHub Pages).
+# Everything the site needs comes from its own origin; inline styles are used by the UI code.
+# When the Paddle checkout is added, allow its script and frame (cdn.paddle.com, *.paddle.com) here.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: microphone=(self), camera=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# version.json must never be cached, so open pages notice a new deploy.
+/version.json
+  Cache-Control: no-store
