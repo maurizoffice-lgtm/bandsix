@@ -433,7 +433,17 @@ function examRun(m, secs){
   const order = ['listening','reading','writing','speaking'].filter(s=>secs.includes(s));
   return {mode:'exam', mock:m.id, title:m.name, secs:order.map(s=>({key:s, units:m.units[s], time:SEC[s].time}))};
 }
+/* Mistake book needs a pass (Basis and up), weakness training a Plus pass and up.
+   Client-side gate only: real per-tier checks come with accounts. Mistakes are still collected for free. */
+function passGate(run){
+  if (unlocked() || !run) return true;
+  const msg = run.title==='Fehlerheft' ? 'Das Fehlerheft gibt es ab dem Basis-Pass. Deine Fehler werden schon jetzt gesammelt.'
+    : String(run.title||'').startsWith('Schwäche') ? 'Das Schwächen-Training gibt es ab dem Plus-Pass.' : null;
+  if (!msg) return true;
+  TAB='more'; goHome(); toast(msg); return false;
+}
 function startRun(run){
+  if (!passGate(run)) return;
   if (!run || !run.secs.length || !run.secs[0].units.length){ toast('Keine passenden Aufgaben gefunden.'); return; }
   RUN = Object.assign({si:0, ui:0, resp:{}, checked:{}, played:{}, started:Date.now(), intro:run.mode==='exam'}, run);
   VIEW='run'; render();

@@ -121,6 +121,7 @@
     return {mode:'train', title:'Gezieltes Training', trainType:null, secs, si:0, ui:0, resp:{}, started:Date.now(), id:'w'+Date.now()};
   }
   async function startTargeted(btn){
+    if (!unlocked()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
     if (SAMPLE && !AI_OFF){
       btn.disabled = true; const old = btn.textContent; btn.textContent = 'Erzeuge passende Aufgaben …';
       try { startRun(await targetedSession()); return; } catch(e){ btn.disabled=false; btn.textContent=old; }
@@ -179,8 +180,8 @@
         h('h2',{id:'pw-title'}, reason || 'Diese Aufgabe gehört zum Komplett-Pass.'),
         h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Für die Prüfung gibt es einen Pass, der 30 Tage gilt und von selbst endet. Verlängern kostet '+PRICES.extend+' für weitere 30 Tage. Hochstufen geht jederzeit: Du zahlst nur die Differenz und bekommst nur Probetests dazu, die du noch nicht hast. Die Pässe sind bald erhältlich.'),
         h('div',{class:'plans'},
-          plan('Basis-Pass', PRICES.basis, 'Ein Probetest in voller Länge und alle Übungsaufgaben.', ['1 Probetest (Probetest A)', 'Alle '+nTasks()+' Übungsaufgaben', 'Band-Schätzung und Auswertung nach Fragetyp']),
-          plan('Plus-Pass', PRICES.plus, 'Drei Probetests, um deinen Fortschritt zu messen.', ['3 Probetests (A bis C)', 'Alle '+nTasks()+' Übungsaufgaben', 'KI-Bewertung von Writing und Speaking'], true),
+          plan('Basis-Pass', PRICES.basis, 'Ein Probetest in voller Länge und alle Übungsaufgaben.', ['1 Probetest (Probetest A)', 'Alle '+nTasks()+' Übungsaufgaben', 'Fehlerheft zum Wiederholen']),
+          plan('Plus-Pass', PRICES.plus, 'Drei Probetests, um deinen Fortschritt zu messen.', ['3 Probetests (A bis C)', 'Alles aus dem Basis-Pass', 'Schwächen-Training', 'KI-Bewertung von Writing und Speaking'], true),
           plan('Komplett-Pass', PRICES.full, 'Alle Probetests, auch neue, sobald sie erscheinen.', ['Alle '+MOCKS.length+' Probetests, neue inklusive', 'Alles aus dem Plus-Pass', 'Gezieltes Training mit neuen KI-Aufgaben'])),
         h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Zugangscode? Gib ihn unter „Einstellungen“ ein, dann ist alles freigeschaltet.')));
     document.body.append(m); document.addEventListener('keydown', escPaywall);
@@ -191,6 +192,9 @@
   const origStartRun = startRun;
   startRun = function(run){
     if (run && run.mode==='exam' && !unlocked()){ paywall('Probetests gibt es in den Pässen.'); return; }
+    /* mistake book from Basis, weakness training from Plus; mistakes are still collected for free */
+    if (run && run.title==='Fehlerheft' && !unlocked()){ paywall('Das Fehlerheft gibt es ab dem Basis-Pass. Deine Fehler werden schon jetzt gesammelt.'); return; }
+    if (run && /^Gezieltes /.test(run.title||'') && !unlocked()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
     if (run && run.mode==='train' && !unlocked()){
       const secs = run.secs.map(s=>({...s, units:s.units.filter(u=>isFree(u.type,u.id))})).filter(s=>s.units.length);
       if (!secs.length){ paywall('Diese Aufgabe gehört zum Komplett-Pass.'); return; }
@@ -436,7 +440,7 @@
       ['◎','Training für alle elf Aufgabentypen', nItems+' eigene Übungsaufgaben, davon '+FT.free+' gratis, auf dem Niveau des schwereren zweiten Testblocks (C1 bis C2). Nach „Antwort prüfen“ siehst du die Lösung und auf Deutsch, warum sie stimmt und warum die naheliegende Falle falsch ist.'+(AI ? ' Weitere Aufgaben desselben Typs erstellt die KI auf Knopfdruck.' : '')],
       AI ? ['✎','Writing und Speaking mit KI-Bewertung', 'Eine KI bewertet E-Mail, Diskussionsbeitrag und Interviewantworten mit 0 bis 5 Punkten, angelehnt an die von ETS veröffentlichten Kriterien. Du bekommst Korrekturen und eine verbesserte Fassung deiner Antwort. '+SELF_RATE]
          : ['✎','Writing und Speaking selbst bewerten', 'Du bewertest E-Mail, Diskussionsbeitrag und Interviewantworten Kriterium für Kriterium mit 0 bis 5 Punkten, angelehnt an die von ETS veröffentlichten Kriterien. '+SELF_RATE],
-      ['⚑','Fehlerheft und Schwächen-Training', 'Jede geprüfte Antwort wird einem Fragetyp zugeordnet, zum Beispiel Inferenz, Vokabel oder Detail. Aus deinen letzten 30 Antworten je Fragetyp ermittelt der Trainer deine drei schwächsten und stellt dazu Aufgaben zusammen, bevorzugt solche, die du noch nicht bearbeitet hast. Ins Fehlerheft kommen kurze Aufgaben schon bei einem Fehler, lange (ab 5 Fragen) unter 80 % richtig.'],
+      ['⚑','Fehlerheft und Schwächen-Training', 'Jede geprüfte Antwort wird einem Fragetyp zugeordnet, zum Beispiel Inferenz, Vokabel oder Detail. Aus deinen letzten 30 Antworten je Fragetyp ermittelt der Trainer deine drei schwächsten und stellt dazu Aufgaben zusammen, bevorzugt solche, die du noch nicht bearbeitet hast. Ins Fehlerheft kommen kurze Aufgaben schon bei einem Fehler, lange (ab 5 Fragen) unter 80 % richtig. Das Fehlerheft ist ab dem Basis-Pass enthalten, das Schwächen-Training ab dem Plus-Pass.'],
       ['✦','Formulierungshilfen und Kriterien', 'Bei E-Mail, Diskussion und Interview stehen englische Wendungen direkt neben der Aufgabe, nach Zweck sortiert, etwa „begründen“ oder „Beispiel bringen“. Bei allen Aufgaben, die mit 0 bis 5 Punkten bewertet werden (E-Mail, Diskussion, Nachsprechen, Interview), siehst du, worauf es für 4 und 5 Punkte ankommt.'],
       ['↻','Fortschritt bleibt gespeichert', 'Jede Antwort wird sofort in diesem Browser gespeichert. Unter „Fortschritt“ siehst du Trefferquoten je Teil, deine Bewertungen und frühere Versuche. Unter „Einstellungen“ exportierst du alles als Datei und liest es auf einem anderen Gerät wieder ein.']];
     out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
@@ -812,8 +816,8 @@
       h('span',{class:'offer-price'}, price));
     out.push(h('div',{class:'stack-s'},
       row('Gratis', '0 €', FT.free+' Übungsaufgaben aus allen vier Teilen, mit Lösung und Erklärung auf Deutsch.', !unlocked()),
-      row('Basis-Pass', PRICES.basis, '1 Probetest in voller Länge und alle '+FT.all+' Übungsaufgaben.'),
-      row('Plus-Pass', PRICES.plus, '3 Probetests, alle '+FT.all+' Übungsaufgaben, KI-Bewertung von Writing und Speaking.'),
+      row('Basis-Pass', PRICES.basis, '1 Probetest in voller Länge, alle '+FT.all+' Übungsaufgaben und das Fehlerheft.'),
+      row('Plus-Pass', PRICES.plus, '3 Probetests, alles aus dem Basis-Pass, Schwächen-Training und KI-Bewertung von Writing und Speaking.'),
       row('Komplett-Pass', PRICES.full, 'Alle '+MOCKS.length+' Probetests, neue inklusive, und neue KI-Aufgaben für deine Schwächen.'),
       row('Verlängerung', PRICES.extend, 'Jeder Pass um weitere 30 Tage. Hochstufen kostet nur die Differenz.')));
     out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Für IELTS Academic gibt es ein eigenes Training mit eigenen Pässen zu denselben Preisen. Du wählst es auf der ', h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, 'Startseite'), '.'));
