@@ -213,12 +213,10 @@ function navButtons(cls){
   return TABS.map(t=>h('button',{class:cls+(VIEW==='home'&&TAB===t.id?' on':''), 'aria-current':VIEW==='home'&&TAB===t.id?'page':null, onclick:()=>{ if (VIEW==='run'){ saveRun(); stopAudio(); clearTimer(); } setTab(t.id); }},
     h('span',{class:'nav-ic', svg:t.ic}), h('span',{class:'nav-tx'}, t.label)));
 }
-function examSwitch(){
-  return h('div',{class:'exam-switch', role:'group', 'aria-label':'Test wählen'},
-    h('button',{class:'exam-sw', onclick:()=>switchExam('toefl')}, 'TOEFL'),
-    h('button',{class:'exam-sw on', 'aria-pressed':'true'}, 'IELTS'));
+/* one test per area: no switch here, the other test is picked on the landing page */
+function examLabel(){
+  return h('span',{class:'exam-label', title:'Du trainierst für IELTS Academic'}, 'IELTS Academic');
 }
-function switchExam(x){ window.dispatchEvent(new CustomEvent('bandsix:exam', {detail:x})); }
 function renderBar(){
   BAR.replaceChildren(logo());
   const inRun = VIEW==='run' && RUN;
@@ -236,7 +234,7 @@ function renderBar(){
     PBAR.firstElementChild.style.width = (100*d/tot)+'%';
     tick();
   } else {
-    BAR.append(h('nav',{class:'topnav','aria-label':'Hauptnavigation'}, navButtons('topnav-btn')), h('span',{class:'spacer'}), examSwitch());
+    BAR.append(h('nav',{class:'topnav','aria-label':'Hauptnavigation'}, navButtons('topnav-btn')), h('span',{class:'spacer'}), examLabel());
     TABBAR.hidden=false; TABBAR.replaceChildren(...navButtons('tab-btn')); PBAR.hidden=true;
   }
 }
@@ -402,8 +400,8 @@ function viewMore(){
   const rate = h('div',{class:'seg'}, [[.9,'0,9x'],[1,'1,0x'],[1.15,'1,15x']].map(([v,l])=>h('button',{class:'seg-btn'+(SETTINGS.rate===v?' on':''), onclick:()=>{ SETTINGS.rate=v; saveSettings(); goHome(); }}, l)));
   const acc = h('div',{class:'seg'}, [['mix','Gemischt (UK, AUS, US)'],['uk','Nur britisch'],['us','Nur amerikanisch']].map(([v,l])=>h('button',{class:'seg-btn'+(SETTINGS.accent===v?' on':''), onclick:()=>{ SETTINGS.accent=v; saveSettings(); goHome(); }}, l)));
   const code = h('input',{class:'input', placeholder:'Zugangscode', 'aria-label':'Zugangscode'});
-  return {top:[stageBanner({kicker:'Einstellungen', title:'Einstellungen', sub:'Audio, Test-Auswahl, Zugang und deine Daten.'})], bands:[{kids:[
-    h('div',{class:'panel stack-s'}, h('b',null,'Welcher Test?'), h('p',{class:'small muted'}, 'Du trainierst gerade für IELTS Academic. Dein Fortschritt bleibt für beide Tests getrennt gespeichert.'), h('div',{class:'row'}, h('button',{class:'btn', onclick:()=>switchExam('toefl')}, 'Zu TOEFL wechseln'))),
+  return {top:[stageBanner({kicker:'Einstellungen', title:'Einstellungen', sub:'Audio, Zugang und deine Daten.'})], bands:[{kids:[
+    h('div',{class:'panel stack-s'}, h('b',null,'Dein Test'), h('p',{class:'small muted'}, 'Du trainierst für IELTS Academic. Einen anderen Test wählst du auf der Startseite, Fortschritt und Pässe gelten pro Test.'), h('div',{class:'row'}, h('button',{class:'btn', onclick:()=>{ stopAudio(); window.dispatchEvent(new Event('bandsix:landing')); }}, '← Zur Startseite'))),
     h('div',{class:'panel stack-s'}, h('b',null,'Sprechtempo beim Hören'), h('p',{class:'small muted'}, 'Im echten Test sprechen die Stimmen in normalem Tempo. 1,0x entspricht dem.'), rate, h('b',null,'Akzente'), acc, h('button',{class:'btn small', onclick:()=>sayOnce('Good morning, and welcome to the city library. My name is Clare, and I will be showing you around today.','airy')}, 'Stimme testen')),
     h('div',{class:'panel stack-s'}, h('b',null,'Zugang'), unlocked() ? h('p',{class:'small'}, 'Freigeschaltet. Alle Probetests sind verfügbar.') : h('div',{class:'row'}, code, h('button',{class:'btn small primary', onclick:()=>{ if (code.value.trim().toUpperCase()==='BANDSIX'){ try{ localStorage.setItem('bandsix.unlock','1'); }catch(e){} toast('Freigeschaltet'); goHome(); } else toast('Code stimmt nicht.'); }}, 'Freischalten'))),
     h('div',{class:'panel stack-s'}, h('b',null,'Daten'), h('p',{class:'small muted'}, 'Dein IELTS-Fortschritt liegt nur in diesem Browser.'), h('div',{class:'row'},

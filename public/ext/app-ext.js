@@ -53,9 +53,8 @@
       const sp = BAR.querySelector('.spacer');
       const nav = h('nav',{class:'topnav', 'aria-label':'Hauptnavigation'}, navButtons('topnav-btn'));
       if (sp) sp.before(nav); else BAR.append(nav);
-      BAR.append(h('div',{class:'exam-switch', role:'group', 'aria-label':'Test wählen'},
-        h('button',{class:'exam-sw on', 'aria-pressed':'true'}, 'TOEFL'),
-        h('button',{class:'exam-sw', onclick:()=>window.dispatchEvent(new CustomEvent('bandsix:exam',{detail:'ielts'}))}, 'IELTS')));
+      /* one test per area: no switch here, the other test is picked on the landing page */
+      BAR.append(h('span',{class:'exam-label', title:'Du trainierst für den TOEFL iBT'}, 'TOEFL iBT'));
       TABBAR.hidden = false; TABBAR.replaceChildren(...navButtons('tab-btn'));
     } else {
       TABBAR.hidden = true;

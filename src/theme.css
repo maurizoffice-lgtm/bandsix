@@ -734,12 +734,10 @@ h1,h2,h3,h4{letter-spacing:-.035em}
 .band-dark .panel,.band-dark .tcard,.band-dark .stile{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
 
 /* ---------- exam choice (TOEFL / IELTS) ---------- */
-.exam-switch{display:inline-flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);margin-left:10px}
-.exam-sw{border:0;background:none;color:rgba(255,255,255,.7);font:700 12.5px/1 var(--f-display);padding:7px 11px;border-radius:9px;cursor:pointer}
-.exam-sw.on{background:#fff;color:var(--night)}
-.exam-sw:not(.on):hover{color:#fff}
-body:not(.in-app) .exam-switch{display:none}
-@media (max-width:760px){.exam-switch{margin-left:auto}}
+.exam-label{display:inline-flex;align-items:center;gap:7px;margin-left:10px;padding:7px 12px;border-radius:999px;font:700 12.5px/1 var(--f-display);letter-spacing:.01em;white-space:nowrap;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.exam-label::before{content:"";width:7px;height:7px;border-radius:50%;background:#a99dff}
+body:not(.in-app) .exam-label{display:none}
+@media (max-width:760px){.exam-label{margin-left:auto}}
 .exam-dialog{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(5,6,18,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .exam-dialog[hidden]{display:none}
 .exam-dialog-card{position:relative;width:min(640px,100%);background:#fff;color:var(--ink);border-radius:26px;padding:clamp(22px,4vw,36px);box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
