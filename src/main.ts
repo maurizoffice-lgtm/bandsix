@@ -101,11 +101,6 @@ document.querySelectorAll<HTMLElement>('[data-enter]').forEach((b) => b.addEvent
   const ex = b.dataset.exam as Exam | undefined;
   if (ex) void startApp(ex); else openDialog();
 }));
-// Switching the test inside the app (TOEFL <-> IELTS).
-window.addEventListener('bandsix:exam', (e) => {
-  const ex = (e as CustomEvent).detail as Exam;
-  if (ex === 'toefl' || ex === 'ielts') void startApp(ex);
-});
 document.querySelectorAll<HTMLAnchorElement>('.logo').forEach((a) =>
   a.addEventListener('click', (e) => {
     e.preventDefault();
