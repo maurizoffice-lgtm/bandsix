@@ -152,3 +152,26 @@ body:not(.in-app) .site-foot .logo-mk i{background:#a99dff}body:not(.in-app) .si
 .sec-tile .sec-meta{display:block;font-size:14px;color:#fff;opacity:.92;margin:2px 0 6px}
 .lp-format-note{max-width:78ch;color:rgba(255,255,255,.72);font-size:15px;margin:26px 0 0}
 @media (max-width:1180px) and (min-width:901px){.lp-pricing{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:30px}}
+
+/* Briefing section: three steps + what the briefing contains + sample feedback */
+.lp-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.step{padding:26px 24px 28px;border-radius:22px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.step span{font-family:var(--f-mono);font-size:13px;color:#a99dff}
+.step h3{font-size:22px;margin:22px 0 10px;color:#fff}
+.step p{color:rgba(255,255,255,.72);font-size:15px;margin:0;line-height:1.55}
+.brief-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:stretch}
+.brief-card{padding:28px;border-radius:22px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.brief-card h3{font-size:22px;margin:0 0 16px;color:#fff}
+.brief-card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.brief-card li{position:relative;padding-left:26px;color:rgba(255,255,255,.72);font-size:15px;line-height:1.5}
+.brief-card li b{color:#fff;font-weight:650}
+.brief-card li::before{content:"";position:absolute;left:0;top:4px;width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#6b5bff,#ff7a59)}
+.brief-sample{background:radial-gradient(120% 90% at 100% 0%,rgba(107,91,255,.28),transparent 60%),rgba(255,255,255,.06);display:flex;flex-direction:column;gap:6px}
+.brief-sample p{margin:0;color:rgba(255,255,255,.8);font-size:15px;line-height:1.5}
+.bs-score{margin:14px 0 8px!important;font-size:15px}
+.bs-score b{font-family:var(--f-display);font-size:56px;letter-spacing:-.04em;color:#fff;margin-right:6px}
+.bs-label{margin-top:12px!important;font-size:12px!important;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a99dff!important}
+.bs-fix s{color:rgba(255,255,255,.5)}
+.bs-fix span{color:#3fe0a6}
+.mc-ic.warn{background:rgba(255,184,77,.2);color:#ffc46b;font-size:20px}
+@media (max-width:900px){.lp-steps,.brief-grid{grid-template-columns:1fr}}
