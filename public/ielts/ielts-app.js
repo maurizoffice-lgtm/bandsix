@@ -81,7 +81,7 @@ const CRIT_S = {fc:'Fluency and Coherence', lr:'Lexical Resource', gra:'Grammati
 const all = t => POOL[t] || [];
 const byId = (t,id) => all(t).find(x=>x.id===id);
 const trainPool = t => all(t).filter(x=>!x.mock);
-const MOCKS = ['A','B','C','D','E'].map(L=>{
+const MOCKS = ['A','B','C','D','E','F','G','H','I','J'].map(L=>{
   const p = 'm'+L+'_'; const has = t => all(t).filter(x=>x.mock && x.id.startsWith(p));
   const units = {
     reading: has('irp').map(x=>({type:'irp', id:x.id})),
