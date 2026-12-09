@@ -1,8 +1,8 @@
 <script>
 /* ===== Probetest I: original items, mock-only (never used in training) ===== */
 __addMock('cw', [
- {id:"mcw25", title:"Ice Ages and Earth's Orbit",
-  text:"Over the past million years, the Earth has swung between long ice ages and shorter warm periods. A major cause lies in small, regular changes in the planet's orbit and the tilt of its axis. These variations alter how much sunlight reaches the high northern latitudes during summer. When summers there are cool for many centuries, some winter snow survives each year, and great ice sheets gradually build up. Because ice reflects most of the incoming light, a growing ice sheet cools the climate further and strengthens the original effect."},
+ {id:"mcw25", title:"The Early History of the Bicycle",
+  text:"The earliest ancestor of the bicycle, built in Germany in 1817, had no pedals at all. Riders sat on a wooden frame between two wheels and pushed themselves along with their feet. Pedals attached directly to the front wheel appeared several decades later, which led makers to enlarge that wheel so that each turn covered more ground. These high-wheeled machines were fast but dangerous, since riders sat high above the road and could easily be thrown forward. The modern design, with two wheels of equal size and a chain driving the rear wheel, made cycling safe enough for millions of ordinary people."},
  {id:"mcw26", title:"The Origins of Jazz",
   text:"Jazz emerged in New Orleans in the early twentieth century, in a port city where many musical traditions met. Musicians combined the rhythms of African American church music and blues with the instruments and harmonies of European marching bands. One of its most distinctive features was improvisation, which allowed players to invent new melodies during a performance. Early recordings spread the music far beyond the city, and within a few decades jazz was being played in clubs around the world. Critics at first dismissed it as noise, but it later came to be regarded as a serious art form."},
  {id:"mcw27", title:"Gut Bacteria",
@@ -32,7 +32,7 @@ __addMock('daily', [
  {id:"mdl36", kind:"Schedule", title:"University Observatory: Public Nights",
   text:"Public viewing nights: every Friday from October to March, 8 p.m. to 10 p.m. (weather permitting). Admission is free, but children under 12 must be accompanied by an adult. Telescope tours for groups (minimum 8 people): Tuesdays at 7 p.m., by booking only, $3 per person. Planetarium show: Saturdays at 4 p.m. and 6 p.m., $5, held indoors and therefore not affected by weather. If the sky is cloudy on a Friday, the viewing night is cancelled; a notice is posted on the observatory website by 5 p.m.",
   qs:[
-   {q:"A family wants to see the night sky but does not want to risk a cancellation. Which option is best?", o:["A Friday viewing night","A Tuesday telescope tour","A Saturday planetarium show","Any event in March"], a:2, ex:"Die Planetariumsshow findet drinnen statt und ist wetterunabhängig."},
+   {q:"A family wants an astronomy event that cannot be cancelled because of the weather. Which option is best?", o:["A Friday viewing night","A Tuesday telescope tour","A Saturday planetarium show","Any event in March"], a:2, ex:"Die Planetariumsshow findet drinnen statt und ist wetterunabhängig."},
    {q:"How can visitors find out whether a Friday night is cancelled?", o:["By calling the observatory after 8 p.m.","By checking the website after 5 p.m.","By booking a place in advance","By asking at the planetarium"], a:1, ex:"Bis 17 Uhr steht ein Hinweis auf der Website."}
   ]}
 ]);
@@ -72,7 +72,7 @@ __addMock('lcr', [
  {id:"mlc165", v:"rounded", s:"Do you think I should bring an umbrella?", o:["I bought an umbrella last year.","The forecast says clear skies all day.","Think about it.","It's an old umbrella."], a:1, ex:"Indirekte Antwort: nicht nötig."},
  {id:"mlc166", v:"buttery", s:"Where can I get my bike tires pumped up around here?", o:["There's a free air pump outside the station.","My bike is new.","I pumped some iron at the gym.","Tires are expensive."], a:0, ex:"Ort nennen."},
  {id:"mlc167", v:"airy", s:"Have you tried that new yoga studio on Park Lane?", o:["Park Lane is a busy street.","Not yet, but my roommate keeps raving about it.","Yoga is from India.","I tried calling you."], a:1, ex:"Noch nicht, mit Info aus zweiter Hand."},
- {id:"mlc168", v:"glassy", s:"Why don't you ever drive to work?", o:["I don't have a parking spot there.","I work in an office.","Driving lessons are expensive.","Work starts at nine."], a:0, ex:"Grund nennen."},
+ {id:"mlc168", v:"glassy", s:"Why don't you ever drive to work?", o:["I don't have a parking spot there.","I work in an office.","Driving is on the right here.","Work starts at nine."], a:0, ex:"Grund nennen."},
  {id:"mlc169", v:"rounded", s:"I burnt the rice again.", o:["Rice comes from Asia.","Want me to order some takeout instead?","I'm burning up.","The rice cooker is new."], a:1, ex:"Lösungsangebot."},
  {id:"mlc170", v:"buttery", s:"Are the tickets for the match already sold out?", o:["The match starts at three.","I matched the colors.","Only the cheap ones. There are still some in the VIP area.","I bought a ticket for the train."], a:2, ex:"Teilweise ausverkauft."},
  {id:"mlc171", v:"airy", s:"Shall I make us some tea?", o:["I'd love some, thanks.","Tea grows in India.","I made it myself.","Shall we dance?"], a:0, ex:"Angebot annehmen."}
@@ -126,7 +126,7 @@ __addMock('bas', [
  {id:"mbs87", skill:"inversion", ctx:"Was the view from the tower impressive?", pre:"", ans:["Never","had we","seen","such a view"], post:".", extra:"we had"},
  {id:"mbs88", skill:"wordorder", ctx:"Where did you find the keys?", pre:"", ans:["They were","lying","under the sofa","all along"], post:".", extra:"laying"},
  {id:"mbs89", skill:"indirect", ctx:"What time does the flight land?", pre:"Can you check", ans:["what time","the flight","from Rome","lands"], post:"?", extra:"does"},
- {id:"mbs90", skill:"passive", ctx:"Has anyone fed the cat today?", pre:"Yes, she", ans:["was","fed","this","morning"], post:".", extra:"feeding"}
+ {id:"mbs90", skill:"passive", ctx:"Has anyone fed the cat today?", pre:"Yes, the cat", ans:["was","fed","early","this morning"], post:".", extra:"feeding"}
 ]);
 POOL.email.push(
  {id:"mem9", mock:true, situation:"Your favorite professor, Dr. Weber, is retiring at the end of the semester. You and several classmates want to organize a small surprise farewell event after her last lecture. You need help from the department secretary, Ms. Moreau.",

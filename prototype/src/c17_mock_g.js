@@ -1,7 +1,7 @@
 <script>
 /* ===== Probetest G: original items, mock-only (never used in training) ===== */
 __addMock('cw', [
- {id:"mcw19", title:"How Lightning Forms",
+ {id:"mcw19", title:"Lightning",
   text:"Lightning begins inside tall storm clouds, where strong updrafts carry water droplets high into freezing air. There, collisions between small ice crystals and heavier pellets of soft hail transfer electric charge between them. The lighter crystals, usually positively charged, are swept towards the top of the cloud, while negative charge gathers near its base. When the difference between these regions becomes large enough, the air can no longer act as an insulator and a sudden discharge occurs. The channel heats the surrounding air so rapidly that it expands explosively, which we hear as thunder."},
  {id:"mcw20", title:"Roman Aqueducts",
   text:"Ancient Rome was supplied with water by a system of aqueducts that together stretched for hundreds of kilometres. Contrary to popular belief, most of these channels ran underground or along the surface, and only short sections were carried on the famous arched bridges. The engineers relied entirely on gravity, so each route had to descend at a gentle and remarkably constant slope over long distances. Water flowed continuously into public fountains, baths and the houses of wealthy citizens, who paid for private connections. Maintenance was a constant task, because mineral deposits gradually narrowed the channels and had to be removed by hand."},
@@ -26,7 +26,7 @@ __addMock('daily', [
  {id:"mdl27", kind:"Advertisement", title:"Auditions: Spring Theater Production",
   text:"The University Players are casting for this spring's production, a comedy set in a small-town hotel. We need eight actors of all ages and backgrounds, and no previous stage experience is required. Auditions take place on January 12 and 13 in the Black Box Theater. Please prepare a one-minute monologue of your choice; if you don't have one, we will give you a short scene to read on the day. Rehearsals are held on Monday and Wednesday evenings from February onwards, and cast members must be available for all four performances in April. Not keen on acting? We're also looking for help with lighting, costumes and set building.",
   qs:[
-   {q:"What should people bring to the audition?", o:["A list of previous roles","A short prepared monologue, if possible","Their own costume","A letter from a drama teacher"], a:1, ex:"Ein einminütiger Monolog; wer keinen hat, bekommt eine Szene zum Lesen."},
+   {q:"What should people prepare for the audition?", o:["A list of previous roles","A short prepared monologue, if possible","Their own costume","A letter from a drama teacher"], a:1, ex:"Ein einminütiger Monolog; wer keinen hat, bekommt eine Szene zum Lesen."},
    {q:"Who would most likely not be suitable for a role?", o:["A student with no stage experience","A student who is away for one of the April performances","An older member of staff","A student who has never read a script"], a:1, ex:"Darsteller müssen bei allen vier Aufführungen im April verfügbar sein."}
   ]},
  {id:"mdl28", kind:"Schedule", title:"Writing Center: Spring Hours",
@@ -118,7 +118,7 @@ __addMock('ltalk', [
 ]);
 __addMock('bas', [
  {id:"mbs61", skill:"indirect", ctx:"Is the bakery open on public holidays?", pre:"Do you know", ans:["whether","the bakery","opens","on holidays"], post:"?", extra:"does"},
- {id:"mbs62", skill:"passive", ctx:"What happened to your car?", pre:"", ans:["It","was hit","by a truck","last night"], post:".", extra:"hitting"},
+ {id:"mbs62", skill:"passive", ctx:"What happened to your car?", pre:"", ans:["It","was hit","by a truck","while it was parked"], post:".", extra:"hitting"},
  {id:"mbs63", skill:"conditional", ctx:"Why didn't you buy the jacket?", pre:"", ans:["I would have","bought it","if it had been","cheaper"], post:".", extra:"was"},
  {id:"mbs64", skill:"relative", ctx:"Is that your cousin's house?", pre:"Yes, it's the house", ans:["where","she","grew","up"], post:".", extra:"which"},
  {id:"mbs65", skill:"verbpattern", ctx:"Why are you so tired?", pre:"I", ans:["couldn't stop","thinking","about","the exam"], post:".", extra:"to think"},

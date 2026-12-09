@@ -1,8 +1,8 @@
 <script>
 /* ===== Probetest E: original items, mock-only (never used in training) ===== */
 POOL.cw.push(
- {id:"mcw13", mock:true, title:"Sunspots and the Solar Cycle",
-  text:"Sunspots are darker patches on the surface of the Sun that appear where intense magnetic fields block the flow of heat from below. Because they are cooler than the surrounding gas, they look dark by comparison, even though they are still extremely hot. Their number rises and falls in a rhythm that lasts roughly eleven years, a pattern known as the solar cycle. During periods of high activity, the Sun also produces more frequent flares and eruptions of charged particles. When these particles reach Earth, they can disturb satellites, radio communication and even electrical power grids."},
+ {id:"mcw13", mock:true, title:"The Spread of Chess",
+  text:"Chess is believed to have developed in northern India around the sixth century from an earlier game that represented the divisions of an army. From there it travelled to Persia, where it was adopted by the royal court, and later to the Arab world. Arab scholars wrote some of the first books analysing strategies and famous positions. The game reached Europe through Spain and Italy, and over the following centuries several rules were changed to make it faster. Most importantly, the queen became the most powerful piece on the board, a development that transformed how the game was played."},
  {id:"mcw14", mock:true, title:"The Origins of Paper Money",
   text:"Paper money first came into wide use in China more than a thousand years ago. Merchants who carried heavy strings of iron coins began to leave them with trusted dealers in exchange for written receipts. These receipts could be passed from one trader to another, and they gradually came to be accepted as payment in their own right. The government later took control of their issue, printing official notes with complex designs to discourage forgery. Problems arose when the state printed too many notes to pay its expenses, and prices rose so quickly that the currency lost most of its value."},
  {id:"mcw15", mock:true, title:"Desert Locust Swarms",
