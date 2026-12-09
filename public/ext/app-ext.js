@@ -439,7 +439,6 @@
     out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
     out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
     out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden und von ETS weder unterstützt noch genehmigt. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
-    out.push(...etsLinks());
     return out;
   }
 
@@ -798,20 +797,6 @@
       location.reload(); }}, 'Fortschritt zurücksetzen');
     out.push(h('div',{class:'panel row'}, h('button',{class:'btn primary', onclick:exportData}, 'Fortschritt exportieren'), h('button',{class:'btn', onclick:()=>file.click()}, 'Sicherung einlesen'), file, h('span',{class:'spacer', style:'flex:1'}), reset));
     out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, '← Zur Bandsix-Startseite')));
-    return out;
-  }
-  /* official free ETS materials, shown at the end of the Start tab */
-  function etsLinks(){
-    const out = [];
-    out.push(sectionTitle('Material', 'Offizielle Übungsmaterialien von ETS (kostenlos)'));
-    const L = (t, u, d) => h('a',{class:'panel', href:u, target:'_blank', rel:'noopener', style:'display:block;text-decoration:none;color:inherit'}, h('b',null,t), h('div',{class:'small muted'}, d));
-    out.push(h('div',{class:'stack-s'},
-      L('Full-Length Practice Test 1 (PDF)', 'https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-1.pdf', 'Kompletter offizieller Übungstest von ETS. Mach ihn am Stück mit Stoppuhr, die Lösungen stehen im PDF.'),
-      L('Test Prep Planner und Sampler-Test', 'https://ets.org/toefl/ibt/prepare', 'Kostenloser 8-Wochen-Lernplan und Sampler. Auf der Seite von ETS nach „Test Prep Planner“ und „sampler“ suchen.'),
-      L('Kostenlose Online-Übung (2023)', 'https://rt.ets.org/toeflsvr/tpServerRoot/wb/toeflFreePractice2023/start.html', 'Offizielle Online-Übung von ETS, vermutlich noch im alten Format.'),
-      L('Kostenlose Listening-Übung', 'https://www.ets.org/s/toefl/free-practice/listening.html', 'Offizielle Hörübung von ETS, vermutlich noch im alten Format.'),
-      L('Webinare von ETS', 'https://www.ets.org/toefl/test-takers/ibt/prepare/webinar.html', 'Ob und wie viel kostenlos ist, steht nicht auf der Seite.')));
-    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Tipp: Mach den ETS-Test unter Testbedingungen, werte ihn mit den Bandtabellen auf der Startseite aus und übe die Schwächen danach gezielt hier im Training. Die ETS-Inhalte sind urheberrechtlich geschützt und deshalb nur verlinkt.'));
     return out;
   }
 
