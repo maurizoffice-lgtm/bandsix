@@ -65,7 +65,8 @@ describe('training and mock tests', () => {
     const mocks = vm.runInContext('MOCKS.length', ctx);
     // total-count claims only; tier cards name their own smaller counts
     const totalClaims = [...html.matchAll(/(?:<b>(\d+)<\/b>|Alle (\d+)) Probetests/g)];
-    expect(totalClaims.length).toBeGreaterThan(0);
+    // pass cards name planned counts (3/6/+4, max. 10); MOCKS may not exceed that
+    expect(mocks).toBeLessThanOrEqual(10);
     for (const m of totalClaims) expect(Number(m[1] ?? m[2])).toBe(mocks);
     const ext = readFileSync('public/ext/app-ext.js', 'utf8');
     const FREE_LIMIT = vm.runInNewContext(`(${ext.match(/const FREE_LIMIT = (\{[^}]*\})/)![1]})`) as Record<string, number>;
@@ -87,5 +88,17 @@ describe('training and mock tests', () => {
       expect(m, k).toBeTruthy();
       expect(m![1].trim(), k).toBe(v);
     }
+  });
+
+  it('passes: Basis 3 mocks, Plus 6, add-on +4, max. 10 per test', () => {
+    const ext = readFileSync('public/ext/app-ext.js', 'utf8');
+    const plans = [...ext.matchAll(/\{id:'(basis|plus)'[^}]*mocks:(\d+)/g)].map(m => [m[1], Number(m[2])]);
+    expect(plans).toEqual([['basis', 3], ['plus', 6]]);
+    const addon = Number(ext.match(/const ADDON = \{[^}]*mocks:(\d+)/)![1]);
+    const max = Number(ext.match(/const MAX_MOCKS = (\d+)/)![1]);
+    expect(addon).toBe(4);
+    expect(6 + addon).toBe(max);
+    const html = readFileSync('index.html', 'utf8');
+    expect(html).not.toMatch(/Komplett-Pass/);
   });
 });
