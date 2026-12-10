@@ -29,7 +29,7 @@ async function call(fn: any, c: ReturnType<typeof ctx>) {
   return r;
 }
 async function signUp() {
-  await call(register, ctx('/api/auth/register', { email: 'anna@example.com', password: 'correct horse battery' }));
+  await call(register, ctx('/api/auth/register', { email: 'anna@example.com', password: 'correct horse battery', adult: true }));
   const token = decodeURIComponent(mails[mails.length - 1].match(/verify\?t=(\S+)/)![1]);
   const r = await call(verify, ctx('/api/auth/verify?t=' + encodeURIComponent(token)));
   return (r.headers.get('set-cookie') || '').split(';')[0];
