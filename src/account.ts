@@ -18,6 +18,8 @@ export interface Pass {
   expiresAt: number | null;
   mocks: number;
   aiTrain: number;
+  /** AI feedback left in training this pass period. */
+  aiLeft?: number;
   errorBook: boolean;
   weakTraining: boolean;
 }
@@ -445,7 +447,8 @@ function passPanel(exam: Exam): HTMLElement {
     if (p && p.active && p.plan) {
       const until = new Date(p.expiresAt || 0).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
       info.append(el('b', {}, `${PLAN_NAME[p.plan]} aktiv bis ${until}`),
-        el('p', { class: 'small muted' }, `${p.mocks} ${p.mocks === 1 ? 'Probetest' : 'Probetests'} offen, Fehlerheft${p.weakTraining ? ', Schwächen-Training' : ''}.`));
+        el('p', { class: 'small muted' }, `${p.mocks} ${p.mocks === 1 ? 'Probetest' : 'Probetests'} offen, Fehlerheft${p.weakTraining ? ', Schwächen-Training' : ''}.`),
+        el('p', { class: 'small muted' }, `KI-Feedback im Training: noch ${p.aiLeft ?? p.aiTrain} von ${p.aiTrain}. In den Probetests ist es immer dabei.`));
     } else if (p && p.plan) {
       info.append(el('b', {}, 'Dein Pass ist abgelaufen'), el('p', { class: 'small muted' }, 'Mit einer Verlängerung geht es mit allen Probetests weiter, die du schon hattest.'));
     } else {

@@ -24,7 +24,7 @@ function h(tag, attrs, ...kids){
   for (const c of kids.flat(Infinity)){ if (c==null || c===false) continue; el.append(c instanceof Node ? c : document.createTextNode(String(c))); }
   return el;
 }
-function toast(msg){ const t=document.getElementById('toast'); if (!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true, 3200); }
+function toast(msg){ if (window.__PREPVIO_AI_MSG){ msg = window.__PREPVIO_AI_MSG; window.__PREPVIO_AI_MSG = null; } const t=document.getElementById('toast'); if (!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true, 3200); }
 const store = {
   get(k, d){ try{ const v=localStorage.getItem('ielts.'+k); return v==null? d : JSON.parse(v);}catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('ielts.'+k, JSON.stringify(v)); }catch(e){} }
@@ -692,23 +692,9 @@ function renderSpeaking(u, it){
 }
 
 /* ---------- grading (AI where available, otherwise self-assessment) ---------- */
-function wPrompt(u, it, text){
-  const t1 = u.type==='it1';
-  return `You are an experienced IELTS Academic Writing examiner. Assess this Writing ${t1?'Task 1':'Task 2'} response using the four public IELTS criteria (${t1?'Task Achievement':'Task Response'}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy), each as a band 0-9 in whole numbers. Apply the descriptors strictly: ${t1?'without a clear overview of the main trends Task Achievement cannot exceed 5; listing every number mechanically is not an overview':'an unclear or inconsistent position or parts of the question not addressed limit Task Response to 5 or 6'}; responses under ${t1?150:250} words lose marks on the first criterion; memorised template language is penalised; text copied from the prompt does not count. When torn between two bands, give the lower one.
-Task: ${it.prompt}
-${t1 && it.chart ? 'Chart data (JSON): '+JSON.stringify(it.chart) : ''}
-Candidate response (${words(text)} words):
-"""${text}"""
-Write all feedback in German, addressing the candidate as "du". Reply with only JSON like {"ta":6,"cc":6,"lr":6,"gra":6,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"an improved English version of the weakest paragraph (max 120 words)"}. At most 3 strengths, 4 improvements, 5 corrections.`;
-}
-function sPrompt(u, it, r){
-  const qs = u.type==='isp2' ? [it.card+' ('+it.bullets.join('; ')+'; '+it.last+')'] : it.qs;
-  return `You are an experienced IELTS Speaking examiner. Below are speech-to-text transcripts of a candidate's answers in Speaking ${u.type==='isp1'?'Part 1':u.type==='isp2'?'Part 2 (long turn, up to 2 minutes)':'Part 3'}. Ignore punctuation and small recognition errors. Assess Fluency and Coherence, Lexical Resource and Grammatical Range and Accuracy, each band 0-9 in whole numbers. Pronunciation cannot be judged from text: do not score it. Very short answers limit Fluency and Coherence (Part 1 answers should be 2-3 sentences, Part 2 should fill close to 2 minutes, Part 3 answers should be developed with reasons and examples). Speech recognition removes hesitation and fixes some errors, so be strict. When torn, give the lower band.
-${qs.map((q,i)=>`Q${i+1}: ${q}\nA${i+1}: """${(r.tx||[])[i]||''}"""${r.fl&&r.fl[i]? ` (spoke for ${Math.round(r.fl[i].secs)} s, ${r.fl[i].words} words)`:''}`).join('\n')}
-Write all feedback in German, addressing the candidate as "du". Reply with only JSON like {"fc":6,"lr":6,"gra":6,"summary":"...","strengths":["..."],"improvements":["..."],"corrections":[{"original":"...","better":"..."}],"model":"an improved English example answer for the weakest question (max 90 words)"}.`;
-}
+// The prompts live on the server (functions/_lib/ielts-prompts.ts); the page sends only the task and the answer.
 async function runAI(u, it, r, kind){
-  const res = await SAMPLE.json(kind==='w' ? wPrompt(u,it,r.text||'') : sPrompt(u,it,r), {modelTier:'default'});
+  const res = await SAMPLE.json({exam:'ielts', task:'grade', kind, type:u.type, id:u.id, answer: kind==='w' ? {text:r.text||''} : {tx:r.tx||[], fl:r.fl||[]}}, {modelTier:'default'});
   const crit = kind==='w' ? ['ta','cc','lr','gra'] : ['fc','lr','gra'];
   const sc = {}; for (const c of crit){ const v=Number(res[c]); if (isNaN(v)) throw {code:'invalid_json'}; sc[c]=Math.max(0,Math.min(9,Math.round(v))); }
   r.ai = {sc, summary:String(res.summary||''), strengths:(res.strengths||[]).map(String).slice(0,4), improvements:(res.improvements||[]).map(String).slice(0,5), corrections:(res.corrections||[]).slice(0,6).map(c=>({o:String(c.original||''), b:String(c.better||'')})), model:String(res.model||'')};

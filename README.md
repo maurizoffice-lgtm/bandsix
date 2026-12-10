@@ -9,7 +9,7 @@ Name seit 10.12.2026: „Prepvio“ (vorher Arbeitstitel „Bandsix“). Das Git
 - 2 Probetests in voller Länge (Reading 50, Listening 47, Writing 12, Speaking 11), 11 Aufgabentypen, Lösungen auf Deutsch
 - Sprachausgabe, Mikrofon und Spracherkennung über den Browser (Chrome, Edge, Safari)
 - Fortschritt im Browser gespeichert, Export/Import als Datei für den Gerätewechsel
-- Writing/Speaking: Selbsteinschätzung nach Raster. Die KI-Bewertung ist vorbereitet (`functions/`), aber noch aus.
+- Writing/Speaking: KI-Feedback über den eigenen Server (`functions/api/ai.ts`, mit Pass), sonst Selbsteinschätzung nach Raster
 
 Die Aufgaben und die Logik stammen unverändert aus dem Prototyp (`prototype/`). Beim Build kopiert
 `scripts/import-prototype.mjs` sie nach `public/legacy/` und ändert nur ein paar Texte (Produktname).
@@ -71,6 +71,15 @@ So funktioniert das Konto: Anmelden mit E-Mail + Passwort (einmal Bestätigungsl
   TESTER-IELTS=ielts:plus:30
   ```
   `anzahl` = wie viele Personen den Code einlösen dürfen (jede Person nur einmal). Eingelöst wird unter Einstellungen → „Pass und Gutschein“ (Konto nötig). Der alte Zugangscode `PREPVIO` gilt nicht mehr.
+
+## Für Mauriz: KI-Feedback einschalten (Anthropic)
+
+1. Auf https://console.anthropic.com mit der Geschäfts-E-Mail ein Konto anlegen (eigenes Konto, nicht dein Claude-Abo).
+2. **Billing**: Guthaben aufladen (z. B. 20 €) und unter **Limits** ein monatliches Ausgabenlimit setzen (z. B. 30 €). Das ist die Notbremse, falls etwas schiefläuft.
+3. **API Keys** → **Create Key**, Name `prepvio`. Den Schlüssel kopieren (er wird nur einmal angezeigt).
+4. Cloudflare → prepvio → Settings → Variables and Secrets → **Add** → Typ *Secret*, Name `ANTHROPIC_API_KEY`, Wert einfügen → Save. Danach einmal neu bereitstellen (Deployments → neuester → Retry deployment).
+
+Was der Server erlaubt: KI-Feedback und KI-Aufgaben nur mit aktivem Pass. Im Training gilt das Kontingent des Passes (Basis 15, Plus 40 pro 30 Tage), in Probetests bis zu 8 Bewertungen pro Probetest. Gezieltes Schwächen-Training nur mit Plus. Dazu höchstens 30 Aufrufe pro Stunde und 120 pro Tag pro Konto. Modell: Claude Sonnet 5.5 (≈ 2–3 Cent pro Bewertung).
 
 ## Für Entwickler
 

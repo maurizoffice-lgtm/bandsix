@@ -14,7 +14,8 @@ type Ctx = { request: Request; env: LockEnv; next: () => Promise<Response> };
 const NOINDEX = 'noindex, nofollow';
 
 // Paths that must work without the password (payment webhooks etc. come here later).
-const OPEN_PATHS: string[] = [];
+// /api/health only says which services are switched on (no data), so setup can be checked while locked.
+const OPEN_PATHS: string[] = ['/api/health'];
 
 function safeEqual(a: string, b: string): boolean {
   const ea = new TextEncoder().encode(a);

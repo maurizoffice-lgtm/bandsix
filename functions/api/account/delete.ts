@@ -14,7 +14,7 @@ export const onRequestPost = handle(async ({ request, env }) => {
     if (!(await verifyPassword(pw, user.password_hash))) throw new HttpError(401, 'bad_credentials');
   }
   await env.DB.batch(
-    ['progress', 'sessions', 'email_tokens', 'purchases'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))
+    ['progress', 'sessions', 'email_tokens', 'purchases', 'ai_calls'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))
       .concat(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)),
   );
   return json({ ok: true }, 200, { 'set-cookie': clearSessionCookie() });
