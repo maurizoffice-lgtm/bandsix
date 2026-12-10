@@ -1,4 +1,4 @@
-/* Bandsix IELTS Academic trainer.
+/* Prepvio IELTS Academic trainer.
    A self-contained app (own storage prefix "ielts.") that uses the same page shell and design
    as the TOEFL trainer. Content files call IELTS_ADD(type, items) before this script runs.
    All practice material is original; IELTS is a trademark of the IELTS partners. */
@@ -35,7 +35,7 @@ function hash(s){ let x=2166136261; for (let i=0;i<s.length;i++){ x^=s.charCodeA
 function shuffledIdx(n, seed){ const a=[...Array(n).keys()]; let s=hash(seed)||1; for (let i=n-1;i>0;i--){ s=Math.imul(s^(s>>>15),2246822507)>>>0; const j=s%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 const words = s => String(s||'').trim().split(/\s+/).filter(Boolean).length;
 const fmtTime = s => { s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
-const unlocked = () => { try { return localStorage.getItem('bandsix.unlock')==='1'; } catch(e){ return false; } };
+const unlocked = () => { try { return localStorage.getItem('prepvio.unlock')==='1'; } catch(e){ return false; } };
 const fmtBand = b => b==null ? '–' : (Math.round(b*2)/2).toFixed(1).replace('.',',');
 
 /* ---------- structure ---------- */
@@ -205,8 +205,8 @@ const TABS = [
   {id:'more', label:'Einstellungen', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'}
 ];
 function logo(){
-  const b = h('button',{class:'brand logo', 'aria-label':'Zur Startseite', title:'Zur Startseite', onclick:()=>{ if (VIEW==='run'){ saveRun(); } stopAudio(); window.dispatchEvent(new Event('bandsix:landing')); }},
-    h('span',{class:'logo-mk','aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')), h('span',{class:'logo-tx'},'bandsix'));
+  const b = h('button',{class:'brand logo', 'aria-label':'Zur Startseite', title:'Zur Startseite', onclick:()=>{ if (VIEW==='run'){ saveRun(); } stopAudio(); window.dispatchEvent(new Event('prepvio:landing')); }},
+    h('span',{class:'logo-mk','aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')), h('span',{class:'logo-tx'},'prepvio'));
   return b;
 }
 function navButtons(cls){
@@ -321,7 +321,7 @@ function viewStart(){
   ]};
 }
 function disclaimer(){
-  return h('p',{class:'small muted ielts-note'}, 'IELTS ist eine eingetragene Marke von British Council, IDP IELTS und Cambridge University Press & Assessment. Bandsix ist nicht mit den IELTS-Partnern verbunden und wird von ihnen weder unterstützt noch geprüft. Alle Übungsmaterialien sind eigenständig erstellt. Band-Werte sind Schätzungen.');
+  return h('p',{class:'small muted ielts-note'}, 'IELTS ist eine eingetragene Marke von British Council, IDP IELTS und Cambridge University Press & Assessment. Prepvio ist nicht mit den IELTS-Partnern verbunden und wird von ihnen weder unterstützt noch geprüft. Alle Übungsmaterialien sind eigenständig erstellt. Band-Werte sind Schätzungen.');
 }
 function viewTests(){
   const hist = store.get('history', []);
@@ -401,11 +401,11 @@ function viewMore(){
   const acc = h('div',{class:'seg'}, [['mix','Gemischt (UK, AUS, US)'],['uk','Nur britisch'],['us','Nur amerikanisch']].map(([v,l])=>h('button',{class:'seg-btn'+(SETTINGS.accent===v?' on':''), onclick:()=>{ SETTINGS.accent=v; saveSettings(); goHome(); }}, l)));
   const code = h('input',{class:'input', placeholder:'Zugangscode', 'aria-label':'Zugangscode'});
   return {top:[stageBanner({kicker:'Einstellungen', title:'Einstellungen', sub:'Audio, Zugang und deine Daten.'})], bands:[{kids:[
-    h('div',{class:'panel stack-s'}, h('b',null,'Dein Test'), h('p',{class:'small muted'}, 'Du trainierst für IELTS Academic. Einen anderen Test wählst du auf der Startseite, Fortschritt und Pässe gelten pro Test.'), h('div',{class:'row'}, h('button',{class:'btn', onclick:()=>{ stopAudio(); window.dispatchEvent(new Event('bandsix:landing')); }}, '← Zur Startseite'))),
+    h('div',{class:'panel stack-s'}, h('b',null,'Dein Test'), h('p',{class:'small muted'}, 'Du trainierst für IELTS Academic. Einen anderen Test wählst du auf der Startseite, Fortschritt und Pässe gelten pro Test.'), h('div',{class:'row'}, h('button',{class:'btn', onclick:()=>{ stopAudio(); window.dispatchEvent(new Event('prepvio:landing')); }}, '← Zur Startseite'))),
     h('div',{class:'panel stack-s'}, h('b',null,'Sprechtempo beim Hören'), h('p',{class:'small muted'}, 'Im echten Test sprechen die Stimmen in normalem Tempo. 1,0x entspricht dem.'), rate, h('b',null,'Akzente'), acc, h('button',{class:'btn small', onclick:()=>sayOnce('Good morning, and welcome to the city library. My name is Clare, and I will be showing you around today.','airy')}, 'Stimme testen')),
-    h('div',{class:'panel stack-s'}, h('b',null,'Zugang'), unlocked() ? h('p',{class:'small'}, 'Freigeschaltet. Alle Probetests sind verfügbar.') : h('div',{class:'row'}, code, h('button',{class:'btn small primary', onclick:()=>{ if (code.value.trim().toUpperCase()==='BANDSIX'){ try{ localStorage.setItem('bandsix.unlock','1'); }catch(e){} toast('Freigeschaltet'); goHome(); } else toast('Code stimmt nicht.'); }}, 'Freischalten'))),
+    h('div',{class:'panel stack-s'}, h('b',null,'Zugang'), unlocked() ? h('p',{class:'small'}, 'Freigeschaltet. Alle Probetests sind verfügbar.') : h('div',{class:'row'}, code, h('button',{class:'btn small primary', onclick:()=>{ if (['PREPVIO','BANDSIX'].indexOf(code.value.trim().toUpperCase())>-1){ try{ localStorage.setItem('prepvio.unlock','1'); }catch(e){} toast('Freigeschaltet'); goHome(); } else toast('Code stimmt nicht.'); }}, 'Freischalten'))),
     h('div',{class:'panel stack-s'}, h('b',null,'Daten'), h('p',{class:'small muted'}, 'Dein IELTS-Fortschritt liegt nur in diesem Browser.'), h('div',{class:'row'},
-      h('button',{class:'btn small', onclick:()=>{ const data={}; for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k.startsWith('ielts.')) data[k]=localStorage.getItem(k); } const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})), download:'bandsix-ielts.json'}); a.click(); }}, 'Exportieren'),
+      h('button',{class:'btn small', onclick:()=>{ const data={}; for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k.startsWith('ielts.')) data[k]=localStorage.getItem(k); } const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})), download:'prepvio-ielts.json'}); a.click(); }}, 'Exportieren'),
       h('button',{class:'btn small ghost', onclick:e=>{ e.target.replaceWith(h('span',{class:'row small'}, 'Wirklich alles löschen?', h('button',{class:'btn small', onclick:()=>{ Object.keys(localStorage).filter(k=>k.startsWith('ielts.')).forEach(k=>localStorage.removeItem(k)); toast('Gelöscht'); goHome(); }}, 'Ja'))); }}, 'Fortschritt löschen'))),
     disclaimer()]}]};
 }

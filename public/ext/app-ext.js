@@ -1,4 +1,4 @@
-/* Bandsix app layer: runs after the prototype engine (classic script, shared global scope).
+/* Prepvio app layer: runs after the prototype engine (classic script, shared global scope).
    It replaces the single long home page with a tabbed dashboard, adds the app navigation,
    a personal test date, offline weakness training and progress export/import.
    Engine functions and data (POOL, MOCKS, TYPES, store, h, startRun, ...) are reused as is. */
@@ -12,11 +12,11 @@
   ];
   const SECS = ['reading','listening','writing','speaking'];
   let TAB = 'start';
-  try { const t = sessionStorage.getItem('bandsix.tab'); if (TABS.some(x=>x.id===t)) TAB = t; } catch(e){}
+  try { const t = sessionStorage.getItem('prepvio.tab'); if (TABS.some(x=>x.id===t)) TAB = t; } catch(e){}
   const TABBAR = document.getElementById('tabbar');
 
   function setTab(id){
-    TAB = id; try { sessionStorage.setItem('bandsix.tab', id); } catch(e){}
+    TAB = id; try { sessionStorage.setItem('prepvio.tab', id); } catch(e){}
     if (VIEW==='run') return;
     renderHome(); window.scrollTo({top:0});
   }
@@ -33,13 +33,13 @@
     if (brand){
       brand.replaceChildren(
         h('span',{class:'logo-mk', 'aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')),
-        h('span',{class:'logo-tx'}, 'bandsix'));
+        h('span',{class:'logo-tx'}, 'prepvio'));
       brand.classList.add('logo');
       /* outside a run the logo leads back to the landing page (the welcome screen),
          inside a run it keeps the engine's guarded goHome */
       if (VIEW!=='run'){
         const nb = brand.cloneNode(true); /* the clone drops the engine's click listener */
-        nb.addEventListener('click', ()=>window.dispatchEvent(new Event('bandsix:landing')));
+        nb.addEventListener('click', ()=>window.dispatchEvent(new Event('prepvio:landing')));
         nb.setAttribute('aria-label','Zur Startseite');
         nb.title = 'Zur Startseite';
         brand.replaceWith(nb);
@@ -137,7 +137,7 @@
      client-side gate only; real enforcement needs accounts and a server (see functions/README.md). */
   const IC_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const FREE_LIMIT = {lcr:24, lconv:8, lann:4, ltalk:4, bas:6, email:2, disc:2};
-  const ACCESS_CODE = 'BANDSIX';
+  const ACCESS_CODES = ['PREPVIO', 'BANDSIX']; // BANDSIX = code of the former name, still accepted for existing testers
   /* Prices of the 30-day passes (one-off, no subscription). Keep in sync with the landing page; a test checks this. */
   const PRICES = {basis:'14,99 €', plus:'24,99 €', addon:'11,99 €', extend:'11,99 €'};
   /* Two 30-day passes per test plus an add-on pack for pass holders (max. 10 mocks per test).
@@ -153,7 +153,7 @@
     return p ? {name:p.name, pill:'ab '+p.name.replace('-Pass',''), where:'ab dem '+p.name}
              : {name:ADDON.name, pill:'Paket', where:'im '+ADDON.name}; };
   const nTasks = () => TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length,0);
-  function unlocked(){ try { return localStorage.getItem('bandsix.unlock')==='1'; } catch(e){ return false; } }
+  function unlocked(){ try { return localStorage.getItem('prepvio.unlock')==='1'; } catch(e){ return false; } }
   function freeIds(t){
     const pool = trainPool(t); const lim = FREE_LIMIT[t];
     if (unlocked() || lim==null) return new Set(pool.map(x=>x.id));
@@ -326,8 +326,8 @@
   play = function(lines){
     try {
       const u = (VIEW==='run' && RUN) ? curUnit() : null;
-      window.bandsixDictHint = u && u.type==='repeat' ? (lines||[]).map(l=>l.text).join(' ') : null;
-    } catch(e){ window.bandsixDictHint = null; }
+      window.prepvioDictHint = u && u.type==='repeat' ? (lines||[]).map(l=>l.text).join(' ') : null;
+    } catch(e){ window.prepvioDictHint = null; }
     return origPlay.apply(this, arguments);
   };
 
@@ -411,7 +411,7 @@
     return out;
   }
 
-  /* ---------- start page: test structure, scoring, what Bandsix offers ---------- */
+  /* ---------- start page: test structure, scoring, what Prepvio offers ---------- */
   function aboutBlocks(){
     const out = [];
     const PARTS = [
@@ -450,7 +450,7 @@
       ['⚑','Fehlerheft und Schwächen-Training', 'Jede geprüfte Antwort wird einem Fragetyp zugeordnet, zum Beispiel Inferenz, Vokabel oder Detail. Aus deinen letzten 30 Antworten je Fragetyp ermittelt der Trainer deine drei schwächsten und stellt dazu Aufgaben zusammen, bevorzugt solche, die du noch nicht bearbeitet hast. Ins Fehlerheft kommen kurze Aufgaben schon bei einem Fehler, lange (ab 5 Fragen) unter 80 % richtig. Das Fehlerheft ist ab dem Basis-Pass enthalten, das Schwächen-Training ab dem Plus-Pass.'],
       ['✦','Formulierungshilfen und Kriterien', 'Bei E-Mail, Diskussion und Interview stehen englische Wendungen direkt neben der Aufgabe, nach Zweck sortiert, etwa „begründen“ oder „Beispiel bringen“. Bei allen Aufgaben, die mit 0 bis 5 Punkten bewertet werden (E-Mail, Diskussion, Nachsprechen, Interview), siehst du, worauf es für 4 und 5 Punkte ankommt.'],
       ['↻','Fortschritt bleibt gespeichert', 'Jede Antwort wird sofort in diesem Browser gespeichert. Unter „Fortschritt“ siehst du Trefferquoten je Teil, deine Bewertungen und frühere Versuche. Unter „Einstellungen“ exportierst du alles als Datei und liest es auf einem anderen Gerät wieder ein.']];
-    out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
+    out.push(sectionTitle('Prepvio', 'Was dir dieser Trainer bringt'));
     out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
     out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden und von ETS weder unterstützt noch genehmigt. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
     out.push(...offerList());
@@ -509,7 +509,7 @@
     return out;
   }
 
-  /* What each part looks like in the real test and what each task type trains (from Bandsix). */
+  /* What each part looks like in the real test and what each task type trains (from Prepvio). */
   const SEC_INFO = {
     reading: {exam:'50 Fragen · ca. 27–30 Min · adaptiv',
       text:'Reading beginnt mit einem Startblock. Je nachdem, wie gut du dort bist, folgt ein leichterer oder schwererer zweiter Block. Den größten Anteil hat Complete the Words mit rund 30 Lücken, dazu kommen kurze Alltagstexte und ein akademischer Text.',
@@ -602,8 +602,8 @@
     const K = PHRASES[type]; if (!K) return null;
     const insert = type==='email' || type==='disc';
     const it = byId(type, curUnit().id); const A = it && it.posts ? it.posts[0].name : '[Name]', B = it && it.posts ? it.posts[1].name : '[Name]';
-    let open = window.innerWidth > 1000; try { const v = sessionStorage.getItem('bandsix.helper'); if (v) open = v==='1'; } catch(e){}
-    const det = h('details',{class:'helper', open: open ? '' : null, ontoggle:()=>{ try{ sessionStorage.setItem('bandsix.helper', det.open?'1':'0'); }catch(e){} }},
+    let open = window.innerWidth > 1000; try { const v = sessionStorage.getItem('prepvio.helper'); if (v) open = v==='1'; } catch(e){}
+    const det = h('details',{class:'helper', open: open ? '' : null, ontoggle:()=>{ try{ sessionStorage.setItem('prepvio.helper', det.open?'1':'0'); }catch(e){} }},
       h('summary',null, h('span',{class:'helper-ic','aria-hidden':'true'}, '✦'), ({email:'Redemittel für die E-Mail', disc:'Redemittel für die Diskussion', interview:'Redemittel für das Interview'}[type] || K.title)),
       h('div',{class:'helper-body'},
         insert ? h('p',{class:'small muted'}, 'Antippen fügt die Wendung an der Cursorposition ein.') : null,
@@ -634,8 +634,8 @@
       h('div',{class:'pk-group'}, h('small',null,'Tipps'), h('ul',null, K.tips.map(t=>h('li',null,t)))));
   }
   let TRAIN_SEC = 'all';
-  try { const v = sessionStorage.getItem('bandsix.trainsec'); if (v==='all' || SECS.includes(v)) TRAIN_SEC = v; } catch(e){}
-  function setTrainSec(v){ TRAIN_SEC = v; try { sessionStorage.setItem('bandsix.trainsec', v); } catch(e){} }
+  try { const v = sessionStorage.getItem('prepvio.trainsec'); if (v==='all' || SECS.includes(v)) TRAIN_SEC = v; } catch(e){}
+  function setTrainSec(v){ TRAIN_SEC = v; try { sessionStorage.setItem('prepvio.trainsec', v); } catch(e){} }
 
   /* Short official scoring note for the auto-scored types (ETS Test Specifications 2026, paraphrased). */
   const ETS_POINTS = {
@@ -768,10 +768,10 @@
   }
 
   function exportData(){
-    const data = {app:'bandsix', version:1, exported:new Date().toISOString(), keys:{}};
+    const data = {app:'prepvio', version:1, exported:new Date().toISOString(), keys:{}};
     for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) data.keys[k]=localStorage.getItem(k); }
     const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
-    const a = h('a',{href:URL.createObjectURL(blob), download:'bandsix-fortschritt-'+new Date().toISOString().slice(0,10)+'.json'});
+    const a = h('a',{href:URL.createObjectURL(blob), download:'prepvio-fortschritt-'+new Date().toISOString().slice(0,10)+'.json'});
     document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast('Datei gespeichert. Auf dem anderen Gerät unter „Einstellungen“ einlesen.');
   }
@@ -780,12 +780,12 @@
     rd.onload = () => {
       try{
         const data = JSON.parse(String(rd.result));
-        if (!data || data.app!=='bandsix' || typeof data.keys!=='object') throw 0;
+        if (!data || (data.app!=='prepvio' && data.app!=='bandsix') || typeof data.keys!=='object') throw 0;
         const keys = Object.keys(data.keys).filter(k=>k.startsWith('toefl.') && typeof data.keys[k]==='string');
         for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
         for (const k of keys) localStorage.setItem(k, data.keys[k]);
         toast('Fortschritt eingelesen.'); setTimeout(()=>location.reload(), 600);
-      }catch(e){ toast('Diese Datei ist keine Bandsix-Sicherung.'); }
+      }catch(e){ toast('Diese Datei ist keine Prepvio-Sicherung.'); }
     };
     rd.readAsText(file);
   }
@@ -796,10 +796,10 @@
     out.push(settingsPanel());
     if (!DICT) out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Spracherkennung gibt es in Chrome, Edge und Safari. In anderen Browsern sprichst du laut und tippst optional mit.'));
     out.push(sectionTitle(null, 'Zugangscode', unlocked() ? 'Alles ist freigeschaltet: Probetests und alle Aufgaben.' : 'Mit einem Zugangscode schaltest du Probetests und alle Aufgaben frei.'));
-    if (unlocked()) out.push(h('div',{class:'panel row'}, h('span',{class:'pill good'}, 'Freigeschaltet'), h('span',{style:'flex:1'}), h('button',{class:'btn ghost', onclick:()=>{ try{ localStorage.removeItem('bandsix.unlock'); }catch(e){} renderHome(); }}, 'Gratis-Ansicht testen')));
+    if (unlocked()) out.push(h('div',{class:'panel row'}, h('span',{class:'pill good'}, 'Freigeschaltet'), h('span',{style:'flex:1'}), h('button',{class:'btn ghost', onclick:()=>{ try{ localStorage.removeItem('prepvio.unlock'); }catch(e){} renderHome(); }}, 'Gratis-Ansicht testen')));
     else {
       const ci = h('input',{type:'text', class:'date-in', placeholder:'Zugangscode', 'aria-label':'Zugangscode', autocomplete:'off', autocapitalize:'characters'});
-      const go = () => { if (ci.value.trim().toUpperCase()===ACCESS_CODE){ try{ localStorage.setItem('bandsix.unlock','1'); }catch(e){} toast('Alles freigeschaltet.'); renderHome(); } else toast('Dieser Code passt nicht.'); };
+      const go = () => { if (ACCESS_CODES.indexOf(ci.value.trim().toUpperCase())>-1){ try{ localStorage.setItem('prepvio.unlock','1'); }catch(e){} toast('Alles freigeschaltet.'); renderHome(); } else toast('Dieser Code passt nicht.'); };
       ci.addEventListener('keydown', e=>{ if (e.key==='Enter') go(); });
       out.push(h('div',{class:'panel row'}, ci, h('button',{class:'btn primary', onclick:go}, 'Freischalten')));
     }
@@ -811,13 +811,13 @@
       for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
       location.reload(); }}, 'Fortschritt zurücksetzen');
     out.push(h('div',{class:'panel row'}, h('button',{class:'btn primary', onclick:exportData}, 'Fortschritt exportieren'), h('button',{class:'btn', onclick:()=>file.click()}, 'Sicherung einlesen'), file, h('span',{class:'spacer', style:'flex:1'}), reset));
-    out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, '← Zur Bandsix-Startseite')));
+    out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('prepvio:landing'))}, '← Zur Prepvio-Startseite')));
     return out;
   }
-  /* everything Bandsix offers for TOEFL, shown at the end of the Start tab */
+  /* everything Prepvio offers for TOEFL, shown at the end of the Start tab */
   function offerList(){
     const FT = freeTotals();
-    const out = [sectionTitle('Angebot', 'Alles, was Bandsix für den TOEFL bietet', 'Jeder Pass gilt 30 Tage und endet von selbst, kein Abo. Die Pässe sind bald erhältlich.')];
+    const out = [sectionTitle('Angebot', 'Alles, was Prepvio für den TOEFL bietet', 'Jeder Pass gilt 30 Tage und endet von selbst, kein Abo. Die Pässe sind bald erhältlich.')];
     const row = (name, price, desc, cur) => h('div',{class:'panel offer-row'+(cur?' offer-cur':'')},
       h('div',null, h('b',null,name), h('div',{class:'small muted'}, desc)),
       h('span',{class:'offer-price'}, price));
@@ -827,7 +827,7 @@
       row('Plus-Pass', PRICES.plus, '6 Probetests, alles aus dem Basis-Pass, '+PLANS[1].aiTrain+' KI-Feedbacks im Training und Schwächen-Training mit neuen KI-Aufgaben.'),
       row('Probetest-Paket', PRICES.addon, '4 weitere Probetests zu einem aktiven Pass, nie einen doppelt. Mit Plus-Pass alle '+MAX_MOCKS+'.'),
       row('Verlängerung', PRICES.extend, 'Jeder Pass um weitere 30 Tage. Vom Basis- zum Plus-Pass zahlst du nur die Differenz.')));
-    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Für IELTS Academic gibt es ein eigenes Training mit eigenen Pässen zu denselben Preisen. Du wählst es auf der ', h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, 'Startseite'), '.'));
+    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Für IELTS Academic gibt es ein eigenes Training mit eigenen Pässen zu denselben Preisen. Du wählst es auf der ', h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('prepvio:landing'))}, 'Startseite'), '.'));
     return out;
   }
 

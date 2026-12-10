@@ -1,4 +1,4 @@
-# IELTS Academic content schema (Bandsix practice app)
+# IELTS Academic content schema (Prepvio practice app)
 
 You write ORIGINAL practice content for an IELTS Academic trainer used by German-speaking students
 (level: realistic IELTS Academic, aiming at bands 6.5–8; mix of easier and harder questions like the real test).
