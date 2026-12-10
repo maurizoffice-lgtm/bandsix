@@ -65,6 +65,7 @@ export function loadToefl() {
 // Standard IELTS instruction sentences are the same in every task and must not count as overlap.
 const BOILER = [/To what extent do you agree or disagree\??/gi, /Give reasons for your answer and include any relevant examples from your own knowledge or experience\.?/gi,
   /Write at least \d+ words\.?/gi, /Summari[sz]e the information by selecting and reporting the main features,? and make comparisons where relevant\.?/gi,
+  /The (pie |bar |line )?(charts?|graphs?|tables?|diagrams?) below shows?/gi,
   /Discuss both (these )?views and give your (own )?opinion\.?/gi, /\b(type|unit|labels|series|name|values|parts|pies|columns|rows|steps|title2?)\b/g];
 const unboil = (s) => BOILER.reduce((t, r) => t.replace(r, ' '), String(s || ''));
 
