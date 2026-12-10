@@ -844,3 +844,6 @@ body .lp-kicker{text-transform:none;letter-spacing:-.01em;font-family:var(--f-di
 .rec:hover,.tcard:hover,.mock:hover,.stile:hover{transform:translateY(-3px)}
 .btn,.lp-btn{transition:transform .15s,box-shadow .2s,background .2s,border-color .2s}
 .btn:active,.lp-btn:active{transform:scale(.98)}
+/* whatever follows the paused runs keeps clear space, also when it carries its own margins */
+.resume-list + *{margin-top:0}
+.band-in > .resume-list:not(:last-child){margin-bottom:clamp(20px,2.6vw,28px)!important}
