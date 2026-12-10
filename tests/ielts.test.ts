@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { IELTS_FILES } from '../src/generated/ielts-files';
+import { allMocks } from './helpers/mocks';
 
 // Load the IELTS content files exactly as the browser does.
 function loadPool() {
   const ctx = vm.createContext({ console });
   vm.runInContext('var window = globalThis;', ctx);
+  (ctx as any).__PREPVIO_MOCKS = allMocks('ielts');
   for (const f of IELTS_FILES) vm.runInContext(readFileSync(`public/ielts/${f}`, 'utf8'), ctx, { filename: f });
   return vm.runInContext('window.IELTS_POOL', ctx) as Record<string, any[]>;
 }
@@ -25,7 +27,7 @@ describe('IELTS content', () => {
   it('keeps mock items out of training: every mock item is flagged and prefixed', () => {
     for (const items of Object.values(POOL)) for (const it of items) expect(!!it.mock, it.id).toBe(/^m[A-Z]_/.test(it.id));
   });
-  for (const L of ['A', 'B']) {
+  for (const L of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
     it(`mock ${L} has full length: listening 4x10, reading 3 passages with 40 questions, 2 writing tasks, 3 speaking parts`, () => {
       const m = (t: string) => (POOL[t] || []).filter((x) => x.id.startsWith(`m${L}_`));
       const lis = ['il1', 'il2', 'il3', 'il4'].map((t) => m(t));

@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { LEGACY_FILES } from '../src/generated/legacy-files';
+import { allMocks } from './helpers/mocks';
 
-// Load the content files exactly as the browser does (classic scripts, shared global scope).
+// Load the content files exactly as the browser does (classic scripts, shared global scope),
+// with every mock test handed out by the server (as for someone who owns all of them).
 function loadContent() {
-  const ctx = vm.createContext({ console });
+  const ctx = vm.createContext({ console, window: { __PREPVIO_MOCKS: allMocks('toefl') } });
   const files = LEGACY_FILES.filter((f) => f !== 'p3_engine.js');
   for (const f of files) {
     vm.runInContext(readFileSync(`public/legacy/${f}`, 'utf8'), ctx, { filename: f });
@@ -44,8 +46,8 @@ describe('content pool', () => {
 });
 
 describe('mock tests', () => {
-  it('has exactly mocks A to D (no test built from ETS material)', () => {
-    expect(MOCKS.map((m) => m.id)).toEqual(['A', 'B', 'C', 'D', 'E']);
+  it('has exactly mocks A to J (no test built from ETS material)', () => {
+    expect(MOCKS.map((m) => m.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
   });
   it('mock items are marked mock-only and never used twice', () => {
     const seen = new Set<string>();
@@ -57,7 +59,7 @@ describe('mock tests', () => {
         expect(POOL[t].find((x) => x.id === i)?.mock, key).toBe(true);
       }
   });
-  for (const id of ['A', 'B', 'C', 'D', 'E']) {
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
     it(`mock ${id} has full ETS length (R 50, L 47, W 12, S 11)`, () => {
       const m = MOCKS.find((x) => x.id === id);
       const count = (sec: string) =>

@@ -1,4 +1,4 @@
-/* Bandsix app layer: runs after the prototype engine (classic script, shared global scope).
+/* Prepvio app layer: runs after the prototype engine (classic script, shared global scope).
    It replaces the single long home page with a tabbed dashboard, adds the app navigation,
    a personal test date, offline weakness training and progress export/import.
    Engine functions and data (POOL, MOCKS, TYPES, store, h, startRun, ...) are reused as is. */
@@ -12,11 +12,11 @@
   ];
   const SECS = ['reading','listening','writing','speaking'];
   let TAB = 'start';
-  try { const t = sessionStorage.getItem('bandsix.tab'); if (TABS.some(x=>x.id===t)) TAB = t; } catch(e){}
+  try { const t = sessionStorage.getItem('prepvio.tab'); if (TABS.some(x=>x.id===t)) TAB = t; } catch(e){}
   const TABBAR = document.getElementById('tabbar');
 
   function setTab(id){
-    TAB = id; try { sessionStorage.setItem('bandsix.tab', id); } catch(e){}
+    TAB = id; try { sessionStorage.setItem('prepvio.tab', id); } catch(e){}
     if (VIEW==='run') return;
     renderHome(); window.scrollTo({top:0});
   }
@@ -33,13 +33,13 @@
     if (brand){
       brand.replaceChildren(
         h('span',{class:'logo-mk', 'aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')),
-        h('span',{class:'logo-tx'}, 'bandsix'));
+        h('span',{class:'logo-tx'}, 'prepvio'));
       brand.classList.add('logo');
       /* outside a run the logo leads back to the landing page (the welcome screen),
          inside a run it keeps the engine's guarded goHome */
       if (VIEW!=='run'){
         const nb = brand.cloneNode(true); /* the clone drops the engine's click listener */
-        nb.addEventListener('click', ()=>window.dispatchEvent(new Event('bandsix:landing')));
+        nb.addEventListener('click', ()=>window.dispatchEvent(new Event('prepvio:landing')));
         nb.setAttribute('aria-label','Zur Startseite');
         nb.title = 'Zur Startseite';
         brand.replaceWith(nb);
@@ -53,9 +53,8 @@
       const sp = BAR.querySelector('.spacer');
       const nav = h('nav',{class:'topnav', 'aria-label':'Hauptnavigation'}, navButtons('topnav-btn'));
       if (sp) sp.before(nav); else BAR.append(nav);
-      BAR.append(h('div',{class:'exam-switch', role:'group', 'aria-label':'Test wählen'},
-        h('button',{class:'exam-sw on', 'aria-pressed':'true'}, 'TOEFL'),
-        h('button',{class:'exam-sw', onclick:()=>window.dispatchEvent(new CustomEvent('bandsix:exam',{detail:'ielts'}))}, 'IELTS')));
+      /* one test per area: no switch here, the other test is picked on the landing page */
+      BAR.append(h('span',{class:'exam-label', title:'Du trainierst für den TOEFL iBT'}, 'TOEFL iBT'));
       TABBAR.hidden = false; TABBAR.replaceChildren(...navButtons('tab-btn'));
     } else {
       TABBAR.hidden = true;
@@ -122,6 +121,7 @@
     return {mode:'train', title:'Gezieltes Training', trainType:null, secs, si:0, ui:0, resp:{}, started:Date.now(), id:'w'+Date.now()};
   }
   async function startTargeted(btn){
+    if (!weakOpen()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
     if (SAMPLE && !AI_OFF){
       btn.disabled = true; const old = btn.textContent; btn.textContent = 'Erzeuge passende Aufgaben …';
       try { startRun(await targetedSession()); return; } catch(e){ btn.disabled=false; btn.textContent=old; }
@@ -132,22 +132,34 @@
 
   /* ---------- plan: free sample tasks, paid mock tests and packs ----------
      Free: every training task we have, a few less in Listening and Writing. Mock tests are paid.
-     There is no payment yet: locked content shows the pass prices.
-     An access code under "Einstellungen" unlocks everything (vouchers, reviewers). This is a
-     client-side gate only; real enforcement needs accounts and a server (see functions/README.md). */
+     What is open comes from the account's pass (server: functions/_lib/passes.ts). Mock test items
+     are only delivered by the server after the pass check; a voucher code under "Einstellungen"
+     redeems a pass (testers, giveaways). */
   const IC_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const FREE_LIMIT = {lcr:24, lconv:8, lann:4, ltalk:4, bas:6, email:2, disc:2};
-  const ACCESS_CODE = 'BANDSIX';
   /* Prices of the 30-day passes (one-off, no subscription). Keep in sync with the landing page; a test checks this. */
-  const PRICES = {basis:'11,99 €', plus:'19,99 €', full:'29,99 €', extend:'11,99 €'};
-  /* Three 30-day passes. mocks = how many mock tests (in MOCKS order) the pass opens. */
+  const PRICES = {basis:'14,99 €', plus:'24,99 €', addon:'11,99 €', extend:'11,99 €'};
+  /* Two 30-day passes per test plus an add-on pack for pass holders (max. 10 mocks per test).
+     mocks = how many mock tests (in MOCKS order) the purchase opens; the add-on adds the next 4
+     the buyer does not own yet. aiTrain = AI gradings in training (mock tests are always graded). */
   const PLANS = [
-    {id:'basis', name:'Basis-Pass', price:PRICES.basis, mocks:1},
-    {id:'plus', name:'Plus-Pass', price:PRICES.plus, mocks:3},
-    {id:'full', name:'Komplett-Pass', price:PRICES.full, mocks:Infinity}];
-  const planForMock = i => PLANS.find(p=>i < p.mocks);
+    {id:'basis', name:'Basis-Pass', price:PRICES.basis, mocks:3, aiTrain:15},
+    {id:'plus', name:'Plus-Pass', price:PRICES.plus, mocks:6, aiTrain:40}];
+  const ADDON = {id:'addon', name:'Probetest-Paket', price:PRICES.addon, mocks:4};
+  const MAX_MOCKS = 10;
+  /* which purchase opens mock i: lock pill text and paywall sentence */
+  const planForMock = i => { const p = PLANS.find(x=>i < x.mocks);
+    return p ? {name:p.name, pill:'ab '+p.name.replace('-Pass',''), where:'ab dem '+p.name}
+             : {name:ADDON.name, pill:'Paket', where:'im '+ADDON.name}; };
   const nTasks = () => TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length,0);
-  function unlocked(){ try { return localStorage.getItem('bandsix.unlock')==='1'; } catch(e){ return false; } }
+  const ACC = () => window.prepvioAccount;
+  function PASS(){ const a = ACC(); return (a && a.pass && a.pass('toefl')) || {active:false, mocks:0}; }
+  /* any active pass: all training tasks, error book */
+  function unlocked(){ return !!PASS().active; }
+  /* mock i (MOCKS order) is open and its items arrived from the server */
+  function mockOpen(i){ const p = PASS(); return !!p.active && i < (p.mocks||0); }
+  function weakOpen(){ return !!PASS().weakTraining; }
+  function mockLoaded(run){ return run.secs.every(s=>s.units.every(u=>byId(u.type,u.id))); }
   function freeIds(t){
     const pool = trainPool(t); const lim = FREE_LIMIT[t];
     if (unlocked() || lim==null) return new Set(pool.map(x=>x.id));
@@ -177,13 +189,14 @@
       h('div',{class:'paywall-card'},
         h('button',{class:'pw-close', 'aria-label':'Schließen', onclick:closePaywall}, '×'),
         h('div',{class:'eyebrow'}, 'Mehr üben'),
-        h('h2',{id:'pw-title'}, reason || 'Diese Aufgabe gehört zum Komplett-Pass.'),
-        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Für die Prüfung gibt es einen Pass, der 30 Tage gilt und von selbst endet. Verlängern kostet '+PRICES.extend+' für weitere 30 Tage. Hochstufen geht jederzeit: Du zahlst nur die Differenz und bekommst nur Probetests dazu, die du noch nicht hast. Die Pässe sind bald erhältlich.'),
+        h('h2',{id:'pw-title'}, reason || 'Diese Aufgabe gehört zum Basis-Pass.'),
+        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Ein Pass gilt 30 Tage und endet von selbst, kein Abo. Nach jedem Probetest bekommst du dein persönliches Briefing: Band je Teil, deine teuersten Fragetypen und KI-Feedback zu Writing und Speaking. Die Pässe sind bald erhältlich.'),
         h('div',{class:'plans'},
-          plan('Basis-Pass', PRICES.basis, 'Ein Probetest in voller Länge und alle Übungsaufgaben.', ['1 Probetest (Probetest A)', 'Alle '+nTasks()+' Übungsaufgaben', 'Band-Schätzung und Auswertung nach Fragetyp']),
-          plan('Plus-Pass', PRICES.plus, 'Drei Probetests, um deinen Fortschritt zu messen.', ['3 Probetests (A bis C)', 'Alle '+nTasks()+' Übungsaufgaben', 'KI-Bewertung von Writing und Speaking'], true),
-          plan('Komplett-Pass', PRICES.full, 'Alle Probetests, auch neue, sobald sie erscheinen.', ['Alle '+MOCKS.length+' Probetests, neue inklusive', 'Alles aus dem Plus-Pass', 'Gezieltes Training mit neuen KI-Aufgaben'])),
-        h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Zugangscode? Gib ihn unter „Einstellungen“ ein, dann ist alles freigeschaltet.')));
+          plan('Basis-Pass', PRICES.basis, 'Niveau messen und gezielt nacharbeiten.', ['3 Probetests mit persönlichem Briefing', 'KI-Feedback zu Writing und Speaking in den Probetests, dazu '+PLANS[0].aiTrain+' im Training', 'Alle '+nTasks()+' Übungsaufgaben', 'Fehlerheft zum Wiederholen']),
+          plan('Plus-Pass', PRICES.plus, 'Doppelt so viele Probetests, Training nach deinen Schwächen.', ['6 Probetests mit persönlichem Briefing', 'Alles aus dem Basis-Pass', 'KI-Feedback: dazu '+PLANS[1].aiTrain+' im Training', 'Schwächen-Training mit neuen KI-Aufgaben'], true),
+          plan('Probetest-Paket', PRICES.addon, 'Zu einem aktiven Pass, gilt bis zu dessen Ende.', ['4 weitere Probetests, nie einen doppelt', 'Briefing und KI-Feedback wie im Pass', 'Mit Plus-Pass alle '+MAX_MOCKS+' Probetests'])),
+        h('p',{class:'small muted', style:'margin-top:10px'}, 'Länger üben? Jeder Pass lässt sich für '+PRICES.extend+' um 30 Tage verlängern. Vom Basis- zum Plus-Pass zahlst du nur die Differenz.'),
+        h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Gutscheincode? Melde dich an und löse ihn unter „Einstellungen“ ein.')));
     document.body.append(m); document.addEventListener('keydown', escPaywall);
     const c = m.querySelector('.pw-close'); if (c) c.focus();
   }
@@ -191,13 +204,27 @@
   // Gate every run in one place: mock tests need a pack, training runs keep only free tasks.
   const origStartRun = startRun;
   startRun = function(run){
-    if (run && run.mode==='exam' && !unlocked()){ paywall('Probetests gibt es in den Pässen.'); return; }
+    if (run && run.mode==='exam'){
+      const i = MOCKS.findIndex(m=>m.id===run.mockId);
+      if (!mockOpen(i)){ paywall(i>=0 ? MOCKS[i].name+' gibt es '+planForMock(i).where+'.' : 'Probetests gibt es in den Pässen.'); return; }
+      if (!mockLoaded(run)){ toast('Der Probetest wird geladen. Bitte lade die Seite einmal neu.'); return; }
+    }
+    /* mistake book from Basis, weakness training from Plus; mistakes are still collected for free */
+    if (run && run.title==='Fehlerheft' && !unlocked()){ paywall('Das Fehlerheft gibt es ab dem Basis-Pass. Deine Fehler werden schon jetzt gesammelt.'); return; }
+    if (run && /^Gezieltes /.test(run.title||'') && !weakOpen()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
     if (run && run.mode==='train' && !unlocked()){
       const secs = run.secs.map(s=>({...s, units:s.units.filter(u=>isFree(u.type,u.id))})).filter(s=>s.units.length);
-      if (!secs.length){ paywall('Diese Aufgabe gehört zum Komplett-Pass.'); return; }
+      if (!secs.length){ paywall('Diese Aufgabe gehört zum Basis-Pass.'); return; }
       run = {...run, secs};
     }
     return origStartRun(run);
+  };
+  // A paused mock test can only go on while the pass still opens it.
+  const origResumeRun = resumeRun;
+  resumeRun = function(id){
+    const r = getRuns().find(x=>x.id===id) || getRuns()[0];
+    if (r && r.mode==='exam' && !mockLoaded(r)){ paywall('Dieser Probetest ist gerade nicht in deinem Pass.'); return; }
+    return origResumeRun(id);
   };
   const origBuildTrain = buildTrain;
   buildTrain = function(type, ids){ return origBuildTrain(type, ids || freePool(type).map(x=>x.id)); };
@@ -316,8 +343,8 @@
   play = function(lines){
     try {
       const u = (VIEW==='run' && RUN) ? curUnit() : null;
-      window.bandsixDictHint = u && u.type==='repeat' ? (lines||[]).map(l=>l.text).join(' ') : null;
-    } catch(e){ window.bandsixDictHint = null; }
+      window.prepvioDictHint = u && u.type==='repeat' ? (lines||[]).map(l=>l.text).join(' ') : null;
+    } catch(e){ window.prepvioDictHint = null; }
     return origPlay.apply(this, arguments);
   };
 
@@ -401,7 +428,7 @@
     return out;
   }
 
-  /* ---------- start page: test structure, scoring, what Bandsix offers ---------- */
+  /* ---------- start page: test structure, scoring, what Prepvio offers ---------- */
   function aboutBlocks(){
     const out = [];
     const PARTS = [
@@ -429,16 +456,21 @@
         h('div',{class:'callout'}, h('b',null,'Was Unis meist verlangen: '), 'Viele Master-Programme in Großbritannien wollen rund 100 bis 110 Punkte auf der alten Skala, also ungefähr Band 5 bis 5,5 (C1), oft mit Mindestwerten pro Teil. Maßgeblich ist immer die Vorgabe der jeweiligen Uni.'))));
     // value proposition
     const nItems = TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length, 0);
+    const FT = freeTotals();
+    const AI = SAMPLE && !AI_OFF;
+    const SELF_RATE = 'Beim Sprechen misst der Trainer dein Tempo, wie schnell du anfängst und wie lange du pausierst. Die Aussprache wird nicht bewertet.';
     const FEAT = [
-      ['⏱','Probetests wie im echten Test', MOCKS.length+' komplette Probetests in voller Länge mit offiziellen Zeiten, Audio nur einmal und Band-Schätzung am Ende. Ihre Aufgaben kommen im Training nie vor.'],
-      ['◎','Training für alle elf Aufgabentypen', nItems+' Übungsaufgaben auf dem Niveau des schweren zweiten Blocks, jede mit Lösung und Erklärung auf Deutsch.'+((SAMPLE && !AI_OFF) ? ' Neue Aufgaben schreibt die KI auf Knopfdruck.' : '')],
-      (SAMPLE && !AI_OFF) ? ['✎','Writing und Speaking mit KI-Bewertung', 'Bewertung von 0 bis 5, angelehnt an die von ETS veröffentlichten Bewertungskriterien, mit Korrekturen, verbesserter Beispielversion und Messung deines Sprechtempos.'] : ['✎','Writing und Speaking nach ETS-Kriterien', 'Du bewertest dich Punkt für Punkt von 0 bis 5, angelehnt an die von ETS veröffentlichten Kriterien. Beim Sprechen misst der Trainer dein Tempo und deine Pausen.'],
-      ['⚑','Deine Schwächen gezielt trainieren', 'Der Trainer merkt sich jede Antwort, erkennt die Fragetypen und Fehlermuster, die dich am meisten kosten, und stellt passende Aufgaben zusammen.'],
-      ['✦','Redemittel und Bewertungskriterien', 'Formulierungshilfen für E-Mail, Diskussion und Interview direkt neben der Aufgabe, dazu die ETS-Kriterien für jede Bewertung.'],
-      ['↻','Fortschritt, der nicht verloren geht', 'Jede Antwort wird laufend in diesem Browser gespeichert. Unter Fortschritt siehst du Trefferquoten, Noten und alte Versuche. Unter „Einstellungen“ sicherst du alles als Datei.']];
-    out.push(sectionTitle('Bandsix', 'Was dir dieser Trainer bringt'));
+      ['⏱','Probetests in voller Länge', MOCKS.length+' Probetests mit genau dem Umfang des echten Tests: Reading 50 Fragen, Listening 47, Writing 12, Speaking 11. Die Zeit läuft wie in der Prüfung, jede Aufnahme spielt nur einmal, und am Ende bekommst du ein geschätztes Band von 1 bis 6 pro Teil. Keine Probetest-Aufgabe kommt im Training vor, du kennst also keine Frage vorher. Probetests sind in den Pässen enthalten.'],
+      ['◎','Training für alle elf Aufgabentypen', nItems+' eigene Übungsaufgaben, davon '+FT.free+' gratis, auf dem Niveau des schwereren zweiten Testblocks (C1 bis C2). Nach „Antwort prüfen“ siehst du die Lösung und auf Deutsch, warum sie stimmt und warum die naheliegende Falle falsch ist.'+(AI ? ' Weitere Aufgaben desselben Typs erstellt die KI auf Knopfdruck.' : '')],
+      AI ? ['✎','Writing und Speaking mit KI-Bewertung', 'Eine KI bewertet E-Mail, Diskussionsbeitrag und Interviewantworten mit 0 bis 5 Punkten, angelehnt an die von ETS veröffentlichten Kriterien. Du bekommst Korrekturen und eine verbesserte Fassung deiner Antwort. '+SELF_RATE]
+         : ['✎','Writing und Speaking selbst bewerten', 'Du bewertest E-Mail, Diskussionsbeitrag und Interviewantworten Kriterium für Kriterium mit 0 bis 5 Punkten, angelehnt an die von ETS veröffentlichten Kriterien. '+SELF_RATE],
+      ['⚑','Fehlerheft und Schwächen-Training', 'Jede geprüfte Antwort wird einem Fragetyp zugeordnet, zum Beispiel Inferenz, Vokabel oder Detail. Aus deinen letzten 30 Antworten je Fragetyp ermittelt der Trainer deine drei schwächsten und stellt dazu Aufgaben zusammen, bevorzugt solche, die du noch nicht bearbeitet hast. Ins Fehlerheft kommen kurze Aufgaben schon bei einem Fehler, lange (ab 5 Fragen) unter 80 % richtig. Das Fehlerheft ist ab dem Basis-Pass enthalten, das Schwächen-Training ab dem Plus-Pass.'],
+      ['✦','Formulierungshilfen und Kriterien', 'Bei E-Mail, Diskussion und Interview stehen englische Wendungen direkt neben der Aufgabe, nach Zweck sortiert, etwa „begründen“ oder „Beispiel bringen“. Bei allen Aufgaben, die mit 0 bis 5 Punkten bewertet werden (E-Mail, Diskussion, Nachsprechen, Interview), siehst du, worauf es für 4 und 5 Punkte ankommt.'],
+      ['↻','Fortschritt bleibt gespeichert', 'Jede Antwort wird sofort in diesem Browser gespeichert. Unter „Fortschritt“ siehst du Trefferquoten je Teil, deine Bewertungen und frühere Versuche. Unter „Einstellungen“ exportierst du alles als Datei und liest es auf einem anderen Gerät wieder ein.']];
+    out.push(sectionTitle('Prepvio', 'Was dir dieser Trainer bringt'));
     out.push(h('div',{class:'about-feat'}, FEAT.map(([ic,t,d])=>h('div',{class:'about-f'}, h('span',{class:'about-ic'}, ic), h('h3',null,t), h('p',null,d)))));
     out.push(h('p',{class:'small muted', style:'margin-top:14px'}, 'Unabhängiges Übungsangebot, nicht mit ETS verbunden und von ETS weder unterstützt noch genehmigt. Alle Aufgaben sind eigene Übungsinhalte, Bänder sind Schätzungen.'));
+    out.push(...offerList());
     return out;
   }
 
@@ -466,21 +498,22 @@
     const out = [sectionTitle('Probetests', 'Unter echten Bedingungen', 'Reading 50 Fragen · Listening 47 · Writing 12 · Speaking 11. Timer nach offiziellen Vorgaben, Audio nur einmal, Auswertung am Ende. Diese Aufgaben kommen im Training nicht vor.')];
     const open = unlocked();
     if (!open) out.push(h('div',{class:'offer'},
-      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests gibt es im Pass, ab '+PRICES.basis+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer und Band-Schätzung am Ende. Das Training bleibt kostenlos. Die Pässe sind bald erhältlich.')),
+      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests mit persönlichem Briefing, ab '+PRICES.basis+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer. Danach zeigt dir dein Briefing das Band je Teil, deine teuersten Fragetypen und KI-Feedback zu Writing und Speaking. Das Training bleibt kostenlos. Die Pässe sind bald erhältlich.')),
       h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es in den Pässen.')}, 'Pässe ansehen')));
     const hist = store.get('history', []);
     out.push(h('div',{class:'mock-grid'}, MOCKS.map((m,i)=>{
+      const open = mockOpen(i);
       const last = hist.slice().reverse().find(x=>x.title && (x.title===m.name || x.title.startsWith(m.name+' ·')));
       const kn = knownInMock(m);
       return h('article',{class:'mock'},
         h('div',{class:'mock-art', 'aria-hidden':'true'}, h('span',null, m.art||m.id)),
         h('div',{class:'mock-body'},
-          h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null,m.name), h('span',{class:'row', style:'gap:6px'}, open ? null : h('span',{class:'pill lock'}, h('span',{svg:IC_LOCK}), 'ab '+planForMock(i).name.replace('-Pass','')), h('span',{class:'pill'}, m.mins||'ca. 85 Min'))),
+          h('div',{class:'row', style:'justify-content:space-between'}, h('h3',null,m.name), h('span',{class:'row', style:'gap:6px'}, open ? null : h('span',{class:'pill lock'}, h('span',{svg:IC_LOCK}), planForMock(i).pill), h('span',{class:'pill'}, m.mins||'ca. 85 Min'))),
           m.note ? h('p',{class:'small muted'}, m.note) : null,
           last && last.overall!=null ? h('p',{class:'small'}, 'Zuletzt: ', h('b',null,'Band '+last.overall.toFixed(1)), h('span',{class:'muted'}, ' · '+new Date(last.date).toLocaleDateString('de-DE'))) : h('p',{class:'small muted'}, 'Noch nicht gemacht.'),
           kn.length ? h('div',{class:'stack-s'}, h('p',{class:'small', style:'color:var(--warn)'}, kn.length+' Aufgaben kennst du schon aus früheren Übungen.'), (SAMPLE && !AI_OFF) ? (()=>{ const b=h('button',{class:'btn small', onclick:async()=>{ b.disabled=true; try{ const n=await refreshMock(m, name=>{ b.textContent='Ersetze '+name+' …'; }); toast(n+' bekannte Aufgaben ersetzt'); renderHome(); }catch(e){ b.disabled=false; b.textContent='Bekannte durch neue ersetzen (KI)'; toast('Ersetzen hat nicht ganz geklappt, klick nochmal für den Rest.'); renderHome(); } }}, 'Bekannte durch neue ersetzen (KI)'); return b; })() : null) : h('p',{class:'small', style:'color:var(--good)'}, 'Alle Aufgaben sind für dich neu.'),
           open ? h('button',{class:'btn primary', onclick:()=>startRun(buildMock(m))}, 'Kompletten Test starten')
-               : h('button',{class:'btn primary', onclick:()=>paywall(m.name+' gibt es ab dem '+planForMock(i).name+'.')}, h('span',{class:'btn-ic', svg:IC_LOCK}), 'Freischalten im '+planForMock(i).name),
+               : h('button',{class:'btn primary', onclick:()=>paywall(m.name+' gibt es '+planForMock(i).where+'.')}, h('span',{class:'btn-ic', svg:IC_LOCK}), 'Freischalten im '+planForMock(i).name),
           open ? h('div',{class:'mock-parts'}, SECS.map(k=>h('button',{class:'chip-btn sec-'+k, onclick:()=>startRun(buildMock(m,k))}, h('span',{svg:SEC[k].ic}), SEC[k].name)))
                : h('div',{class:'mock-parts'}, SECS.map(k=>h('span',{class:'chip-btn sec-'+k, style:'cursor:default'}, h('span',{svg:SEC[k].ic}), SEC[k].name)))));
     })));
@@ -494,7 +527,7 @@
     return out;
   }
 
-  /* What each part looks like in the real test and what each task type trains (from Bandsix). */
+  /* What each part looks like in the real test and what each task type trains (from Prepvio). */
   const SEC_INFO = {
     reading: {exam:'50 Fragen · ca. 27–30 Min · adaptiv',
       text:'Reading beginnt mit einem Startblock. Je nachdem, wie gut du dort bist, folgt ein leichterer oder schwererer zweiter Block. Den größten Anteil hat Complete the Words mit rund 30 Lücken, dazu kommen kurze Alltagstexte und ein akademischer Text.',
@@ -529,9 +562,9 @@
       bands:[['Band 5–5,5 (C1)','Du verstehst lange, komplexe Texte, auch Meinungen, die nur angedeutet werden.'],['Band 6 (C2)','Du verstehst ein breites Spektrum langer, komplexer Texte, auch feine Stilunterschiede und unausgesprochene Bedeutung.']]},
     listening: {how:'Adaptiv in zwei Blöcken wie Reading. Jede Aufnahme läuft nur einmal. Aus deinen Punkten wird ein Band von 1 bis 6 in halben Schritten.',
       bands:[['Band 5–5,5 (C1)','Du erkennst Haltung, Stimmung und Absicht an Hinweisen und folgst den meisten Vorlesungen und Diskussionen mühelos.'],['Band 6 (C2)','Du ziehst passende Schlüsse, auch wenn etwas nicht ausdrücklich gesagt wird.']]},
-    writing: {how:'E-Mail und Diskussion werden laut ETS einzeln nach einem Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
+    writing: {how:'E-Mail und Diskussion werden einzeln laut ETS nach einem Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
       bands:[['Band 5 (C1)','Du nutzt ein breites Spektrum komplexer Satzstrukturen passend und flexibel und kannst auch starken Widerspruch diplomatisch ausdrücken.'],['Band 6 (C2)','Du beherrschst einen breiten Wortschatz sicher, auch idiomatische Wendungen.']]},
-    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird laut ETS einzeln nach einem Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
+    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird einzeln laut ETS nach einem Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
       bands:[['Band 5 (C1)','Du sprichst flüssig und spontan, fast mühelos.'],['Band 6 (C2)','Du sprichst auch länger natürlich, mühelos und ohne Stocken.']]}
   };
   const ETS_TYPE = {
@@ -587,8 +620,8 @@
     const K = PHRASES[type]; if (!K) return null;
     const insert = type==='email' || type==='disc';
     const it = byId(type, curUnit().id); const A = it && it.posts ? it.posts[0].name : '[Name]', B = it && it.posts ? it.posts[1].name : '[Name]';
-    let open = window.innerWidth > 1000; try { const v = sessionStorage.getItem('bandsix.helper'); if (v) open = v==='1'; } catch(e){}
-    const det = h('details',{class:'helper', open: open ? '' : null, ontoggle:()=>{ try{ sessionStorage.setItem('bandsix.helper', det.open?'1':'0'); }catch(e){} }},
+    let open = window.innerWidth > 1000; try { const v = sessionStorage.getItem('prepvio.helper'); if (v) open = v==='1'; } catch(e){}
+    const det = h('details',{class:'helper', open: open ? '' : null, ontoggle:()=>{ try{ sessionStorage.setItem('prepvio.helper', det.open?'1':'0'); }catch(e){} }},
       h('summary',null, h('span',{class:'helper-ic','aria-hidden':'true'}, '✦'), ({email:'Redemittel für die E-Mail', disc:'Redemittel für die Diskussion', interview:'Redemittel für das Interview'}[type] || K.title)),
       h('div',{class:'helper-body'},
         insert ? h('p',{class:'small muted'}, 'Antippen fügt die Wendung an der Cursorposition ein.') : null,
@@ -619,8 +652,8 @@
       h('div',{class:'pk-group'}, h('small',null,'Tipps'), h('ul',null, K.tips.map(t=>h('li',null,t)))));
   }
   let TRAIN_SEC = 'all';
-  try { const v = sessionStorage.getItem('bandsix.trainsec'); if (v==='all' || SECS.includes(v)) TRAIN_SEC = v; } catch(e){}
-  function setTrainSec(v){ TRAIN_SEC = v; try { sessionStorage.setItem('bandsix.trainsec', v); } catch(e){} }
+  try { const v = sessionStorage.getItem('prepvio.trainsec'); if (v==='all' || SECS.includes(v)) TRAIN_SEC = v; } catch(e){}
+  function setTrainSec(v){ TRAIN_SEC = v; try { sessionStorage.setItem('prepvio.trainsec', v); } catch(e){} }
 
   /* Short official scoring note for the auto-scored types (ETS Test Specifications 2026, paraphrased). */
   const ETS_POINTS = {
@@ -655,7 +688,7 @@
       h('div',{class:'tcard-foot'},
         h('div',{class:'meter'}, h('i',{style:'width:'+(pool.length? nDone/pool.length*100:0)+'%'})),
         h('span',{class:'small muted'}, nDone+' / '+pool.length+' erledigt')),
-      locked ? h('button',{class:'lock-note', onclick:()=>paywall('Mehr Aufgaben für '+T.name)}, h('span',{svg:IC_LOCK}), (locked===1?'1 weitere Aufgabe im Komplett-Pass':locked+' weitere Aufgaben im Komplett-Pass')) : null,
+      locked ? h('button',{class:'lock-note', onclick:()=>paywall('Mehr Aufgaben für '+T.name)}, h('span',{svg:IC_LOCK}), (locked===1?'1 weitere Aufgabe ab dem Basis-Pass':locked+' weitere Aufgaben ab dem Basis-Pass')) : null,
       h('div',{class:'row'}, h('button',{class:'btn small primary', onclick:()=>startRun(buildTrain(t))}, 'Üben'), h('button',{class:'btn small', onclick:()=>renderType(t)}, 'Aufgaben'), genBtn));
   }
 
@@ -753,10 +786,10 @@
   }
 
   function exportData(){
-    const data = {app:'bandsix', version:1, exported:new Date().toISOString(), keys:{}};
+    const data = {app:'prepvio', version:1, exported:new Date().toISOString(), keys:{}};
     for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) data.keys[k]=localStorage.getItem(k); }
     const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
-    const a = h('a',{href:URL.createObjectURL(blob), download:'bandsix-fortschritt-'+new Date().toISOString().slice(0,10)+'.json'});
+    const a = h('a',{href:URL.createObjectURL(blob), download:'prepvio-fortschritt-'+new Date().toISOString().slice(0,10)+'.json'});
     document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast('Datei gespeichert. Auf dem anderen Gerät unter „Einstellungen“ einlesen.');
   }
@@ -765,30 +798,25 @@
     rd.onload = () => {
       try{
         const data = JSON.parse(String(rd.result));
-        if (!data || data.app!=='bandsix' || typeof data.keys!=='object') throw 0;
+        if (!data || (data.app!=='prepvio' && data.app!=='bandsix') || typeof data.keys!=='object') throw 0;
         const keys = Object.keys(data.keys).filter(k=>k.startsWith('toefl.') && typeof data.keys[k]==='string');
         for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
         for (const k of keys) localStorage.setItem(k, data.keys[k]);
         toast('Fortschritt eingelesen.'); setTimeout(()=>location.reload(), 600);
-      }catch(e){ toast('Diese Datei ist keine Bandsix-Sicherung.'); }
+      }catch(e){ toast('Diese Datei ist keine Prepvio-Sicherung.'); }
     };
     rd.readAsText(file);
   }
 
   function viewMore(){
     const out = [sectionTitle('Einstellungen', 'Alles, was du umstellen kannst', 'Tempo, Stimmen, Mikrofon, Zugang und deine Daten. Gilt für diesen Browser.')];
+    const ACC = window.prepvioAccount;
+    if (ACC && ACC.available()){ out.push(sectionTitle(null, 'Konto', 'Mit Konto ist dein Fortschritt gesichert und auf deinen Geräten verfügbar.')); out.push(ACC.panel()); }
     out.push(sectionTitle(null, 'Audio und Mikrofon', 'Tempo der Hörtexte (Standard 1,15x wie unter Muttersprachlern), Stimmen und Spracherkennung.'));
     out.push(settingsPanel());
     if (!DICT) out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Spracherkennung gibt es in Chrome, Edge und Safari. In anderen Browsern sprichst du laut und tippst optional mit.'));
-    out.push(sectionTitle(null, 'Zugangscode', unlocked() ? 'Alles ist freigeschaltet: Probetests und alle Aufgaben.' : 'Mit einem Zugangscode schaltest du Probetests und alle Aufgaben frei.'));
-    if (unlocked()) out.push(h('div',{class:'panel row'}, h('span',{class:'pill good'}, 'Freigeschaltet'), h('span',{style:'flex:1'}), h('button',{class:'btn ghost', onclick:()=>{ try{ localStorage.removeItem('bandsix.unlock'); }catch(e){} renderHome(); }}, 'Gratis-Ansicht testen')));
-    else {
-      const ci = h('input',{type:'text', class:'date-in', placeholder:'Zugangscode', 'aria-label':'Zugangscode', autocomplete:'off', autocapitalize:'characters'});
-      const go = () => { if (ci.value.trim().toUpperCase()===ACCESS_CODE){ try{ localStorage.setItem('bandsix.unlock','1'); }catch(e){} toast('Alles freigeschaltet.'); renderHome(); } else toast('Dieser Code passt nicht.'); };
-      ci.addEventListener('keydown', e=>{ if (e.key==='Enter') go(); });
-      out.push(h('div',{class:'panel row'}, ci, h('button',{class:'btn primary', onclick:go}, 'Freischalten')));
-    }
-    out.push(sectionTitle(null, 'Daten sichern', 'Dein Fortschritt liegt nur in diesem Browser. Sichere ihn als Datei, um ihn auf ein anderes Gerät mitzunehmen oder vor dem Löschen des Browserverlaufs zu schützen.'));
+    if (ACC && ACC.available()){ out.push(sectionTitle(null, 'Pass und Gutschein', 'Was dein TOEFL-Pass enthält und bis wann er gilt.')); out.push(ACC.passPanel('toefl')); }
+    out.push(sectionTitle(null, 'Daten sichern', ACC && ACC.user() ? 'Dein Fortschritt ist in deinem Konto gesichert. Zusätzlich kannst du ihn als Datei speichern.' : 'Ohne Konto liegt dein Fortschritt nur in diesem Browser. Sichere ihn als Datei, um ihn auf ein anderes Gerät mitzunehmen oder vor dem Löschen des Browserverlaufs zu schützen.'));
     const file = h('input',{type:'file', accept:'application/json,.json', hidden:true, onchange:e=>{ const f=e.target.files[0]; if (f) importData(f); }});
     let armed = false;
     const reset = h('button',{class:'btn ghost danger', onclick:()=>{
@@ -796,7 +824,23 @@
       for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if (k && k.startsWith('toefl.')) localStorage.removeItem(k); }
       location.reload(); }}, 'Fortschritt zurücksetzen');
     out.push(h('div',{class:'panel row'}, h('button',{class:'btn primary', onclick:exportData}, 'Fortschritt exportieren'), h('button',{class:'btn', onclick:()=>file.click()}, 'Sicherung einlesen'), file, h('span',{class:'spacer', style:'flex:1'}), reset));
-    out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('bandsix:landing'))}, '← Zur Bandsix-Startseite')));
+    out.push(h('p',{style:'margin-top:18px'}, h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('prepvio:landing'))}, '← Zur Prepvio-Startseite')));
+    return out;
+  }
+  /* everything Prepvio offers for TOEFL, shown at the end of the Start tab */
+  function offerList(){
+    const FT = freeTotals();
+    const out = [sectionTitle('Angebot', 'Alles, was Prepvio für den TOEFL bietet', 'Jeder Pass gilt 30 Tage und endet von selbst, kein Abo. Die Pässe sind bald erhältlich.')];
+    const row = (name, price, desc, cur) => h('div',{class:'panel offer-row'+(cur?' offer-cur':'')},
+      h('div',null, h('b',null,name), h('div',{class:'small muted'}, desc)),
+      h('span',{class:'offer-price'}, price));
+    out.push(h('div',{class:'stack-s'},
+      row('Gratis', '0 €', FT.free+' Übungsaufgaben aus allen vier Teilen, mit Lösung und Erklärung auf Deutsch.', !unlocked()),
+      row('Basis-Pass', PRICES.basis, '3 Probetests mit persönlichem Briefing, KI-Feedback zu Writing und Speaking (in den Probetests, dazu '+PLANS[0].aiTrain+' im Training), alle '+FT.all+' Übungsaufgaben und das Fehlerheft.'),
+      row('Plus-Pass', PRICES.plus, '6 Probetests, alles aus dem Basis-Pass, '+PLANS[1].aiTrain+' KI-Feedbacks im Training und Schwächen-Training mit neuen KI-Aufgaben.'),
+      row('Probetest-Paket', PRICES.addon, '4 weitere Probetests zu einem aktiven Pass, nie einen doppelt. Mit Plus-Pass alle '+MAX_MOCKS+'.'),
+      row('Verlängerung', PRICES.extend, 'Jeder Pass um weitere 30 Tage. Vom Basis- zum Plus-Pass zahlst du nur die Differenz.')));
+    out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Für IELTS Academic gibt es ein eigenes Training mit eigenen Pässen zu denselben Preisen. Du wählst es auf der ', h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('prepvio:landing'))}, 'Startseite'), '.'));
     return out;
   }
 

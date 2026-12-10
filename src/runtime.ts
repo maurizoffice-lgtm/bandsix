@@ -1,8 +1,12 @@
 // Replaces the claude.ai runtime the prototype was written for.
 // tts:       not provided -> the engine uses the browser's speechSynthesis voices
 // dictation: browser speech recognition (Web Speech API) where available
-// sample:    AI calls via our server endpoint, only when VITE_AI_ENDPOINT is configured
+// sample:    AI calls via /api/ai (the server builds the prompts and checks login, pass and limits)
 // db:        not provided yet -> progress lives in localStorage
+
+import { account } from './account';
+
+const aiAvailable = () => account.available();
 
 type Cb<T> = ((e: T) => void) | null;
 type StateEvt = { state: 'listening' | 'idle'; reason?: string };
@@ -25,13 +29,13 @@ function bag(s: string): string[] {
 }
 /**
  * When the app knows what the speaker is expected to say (Listen and Repeat), it sets
- * window.bandsixDictHint. Among the recogniser's alternatives we keep the one closest to that
+ * window.prepvioDictHint. Among the recogniser's alternatives we keep the one closest to that
  * sentence, so an acoustically equal but differently written guess does not count against the
  * speaker. Without a hint the recogniser's own best guess is used.
  */
 function pickAlternative(r: any): string {
   const first = String(r?.[0]?.transcript || '').trim();
-  const hint = (window as any).bandsixDictHint as string | undefined;
+  const hint = (window as any).prepvioDictHint as string | undefined;
   if (!hint || !r || r.length < 2) return first;
   const ref = new Set(bag(hint));
   let best = first, bestScore = -Infinity;
@@ -140,27 +144,44 @@ class BrowserDictation {
   }
 }
 
+// German messages for refusals the learner can act on. The engine shows its own toast after a
+// failed call; the patched toast() picks this message up instead (window.__PREPVIO_AI_MSG).
+const AI_MESSAGES: Record<string, string> = {
+  not_signed_in: 'Melde dich an, um KI-Feedback zu bekommen.',
+  needs_pass: 'KI-Feedback gehört zum Pass. Mit einem Pass bekommst du Bewertungen und neue Aufgaben.',
+  needs_plus: 'Gezieltes Schwächen-Training gehört zum Plus-Pass.',
+  quota_exhausted: 'Dein KI-Kontingent für diesen Pass ist aufgebraucht. In den Probetests bekommst du weiter Feedback.',
+  mock_locked: 'Dieser Probetest ist in deinem Pass nicht enthalten.',
+  rate_limited: 'Gerade zu viele Anfragen. Versuch es in ein paar Minuten nochmal.',
+  not_configured: 'Die KI-Bewertung ist noch nicht eingeschaltet.',
+  too_large: 'Die Antwort ist zu lang für die Bewertung.',
+};
+
 function sampleAdapter(endpoint: string) {
   return {
-    async json(prompt: string): Promise<unknown> {
+    async json(payload: unknown): Promise<unknown> {
       const r = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify(payload),
       });
       const body = (await r.json().catch(() => ({}))) as { result?: unknown; code?: string };
-      if (!r.ok) throw { code: body.code || 'upstream_error' };
+      if (!r.ok) {
+        const code = body.code || 'upstream_error';
+        (window as unknown as { __PREPVIO_AI_MSG?: string | null }).__PREPVIO_AI_MSG = AI_MESSAGES[code] || null;
+        throw { code };
+      }
       return body.result;
     },
   };
 }
 
 export function createRuntime() {
-  const aiEndpoint = import.meta.env.VITE_AI_ENDPOINT as string | undefined;
   return {
     use(name: string): Promise<unknown> {
       if (name === 'dictation' && speechRecognitionCtor()) return Promise.resolve(new BrowserDictation());
-      if (name === 'sample' && aiEndpoint) return Promise.resolve(sampleAdapter(aiEndpoint));
+      if (name === 'sample' && aiAvailable()) return Promise.resolve(sampleAdapter('/api/ai'));
       return Promise.reject({ code: 'unavailable' });
     },
   };

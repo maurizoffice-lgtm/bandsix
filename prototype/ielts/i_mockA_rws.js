@@ -181,8 +181,8 @@ IELTS_ADD('it2', [
   {
     id: "mA_it2",
     mock: true,
-    kind: 'opinion',
-    prompt: "Some people believe that universities should require all students to take courses outside their main subject, for example in art, history or science, even if these courses are not directly related to their future careers. To what extent do you agree or disagree? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."
+    kind: 'two-part',
+    prompt: "In many countries, a growing number of adults of all ages now live alone. Why is this happening? Is it a positive or a negative development? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."
   }
 ]);
 
@@ -190,13 +190,13 @@ IELTS_ADD('isp1', [
   {
     id: "mA_isp1",
     mock: true,
-    topic: "Mornings",
+    topic: "Plants and gardens",
     qs: [
-      "Are you usually a morning person?",
-      "What is the first thing you do after you wake up?",
-      "Do you have the same routine on weekdays and at weekends?",
-      "Did you get up earlier when you were a child than you do now?",
-      "Is there anything you would like to change about your mornings?"
+      "Do you have any plants in your home?",
+      "Did your family have a garden when you were a child?",
+      "Do you prefer flowers or green plants? Why?",
+      "Is there a park or garden near where you live that you like to visit?",
+      "Would you like to grow your own vegetables one day?"
     ]
   }
 ]);
@@ -205,11 +205,11 @@ IELTS_ADD('isp2', [
   {
     id: "mA_isp2",
     mock: true,
-    topic: "Repairing things",
-    card: "Describe a time when you repaired or fixed something.",
-    bullets: ["what the item was", "what was wrong with it", "how you repaired it"],
-    last: "and explain how you felt after you had repaired it.",
-    follow: ["Do you often repair things yourself?"]
+    topic: "An interesting building",
+    card: "Describe a building in your town or city that you find interesting.",
+    bullets: ["where the building is", "what it looks like", "what it is used for"],
+    last: "and explain why you find it interesting.",
+    follow: ["Do other people in your town like this building too?"]
   }
 ]);
 
@@ -217,13 +217,13 @@ IELTS_ADD('isp3', [
   {
     id: "mA_isp3",
     mock: true,
-    topic: "Repairing things",
+    topic: "An interesting building",
     qs: [
-      "Why do many people today choose to replace things rather than repair them?",
-      "Do you think practical skills such as repairing things should be taught at school? Why or why not?",
-      "Who should be responsible for making products last longer: manufacturers, governments or consumers?",
-      "How has people's attitude to owning possessions changed compared with your grandparents' generation?",
-      "Do you think the trend towards buying new products will continue in the future?"
+      "Why do you think some old buildings are protected while others are demolished?",
+      "Should new buildings in historic town centres look modern or match the older style?",
+      "How much influence should local residents have when a large new building is planned?",
+      "Do you think public buildings, such as libraries and stations, should be designed to be beautiful, or is function more important?",
+      "How might the buildings we live and work in change over the next fifty years?"
     ]
   }
 ]);

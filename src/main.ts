@@ -5,6 +5,8 @@ import './generated/prototype.css';
 import './theme.css';
 import './landing.css';
 import { createRuntime } from './runtime';
+import './account.css';
+import { account } from './account';
 import { LEGACY_FILES } from './generated/legacy-files';
 import { IELTS_FILES } from './generated/ielts-files';
 
@@ -15,11 +17,27 @@ declare global {
   }
 }
 
-window.APP_NAME = 'bandsix';
+/** The product was called "bandsix" before. Copy progress, unlock and settings saved under the old key prefix
+ *  to the new one once, so testers do not lose anything. Runs before any app script reads storage. */
+function migrateOldKeys() {
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      const old: string[] = [];
+      for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && k.startsWith('bandsix.')) old.push(k); }
+      for (const k of old) {
+        const nk = 'prepvio.' + k.slice('bandsix.'.length);
+        if (store.getItem(nk) === null) store.setItem(nk, store.getItem(k) as string);
+      }
+    } catch { /* storage blocked */ }
+  }
+}
+migrateOldKeys();
+
+window.APP_NAME = 'prepvio';
 const BASE = import.meta.env.BASE_URL;
 
-const IN_APP_KEY = 'bandsix.inApp';
-const EXAM_KEY = 'bandsix.exam';
+const IN_APP_KEY = 'prepvio.inApp';
+const EXAM_KEY = 'prepvio.exam';
 type Exam = 'toefl' | 'ielts';
 function storedExam(): Exam | null {
   try { const v = localStorage.getItem(EXAM_KEY); return v === 'toefl' || v === 'ielts' ? v : null; } catch { return null; }
@@ -42,7 +60,7 @@ function loadScript(src: string): Promise<void> {
 export function applyTheme() {
   document.documentElement.dataset.theme = 'light';
 }
-window.addEventListener('bandsix:theme', applyTheme);
+window.addEventListener('prepvio:theme', applyTheme);
 
 let started: Exam | null = null;
 async function startApp(exam?: Exam) {
@@ -67,6 +85,10 @@ async function startApp(exam?: Exam) {
   if (started) return;
   started = want;
   window.claude = createRuntime();
+  // Load the account's progress into this browser before the trainer reads it (give up after 4 s).
+  await Promise.race([account.ready, new Promise((r) => setTimeout(r, 4000))]);
+  // Mock test items are not part of the site; the server sends the ones this person's pass opens.
+  await Promise.race([account.loadMocks(want).catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
   // Cache-bust with the build id so a new deploy is picked up immediately.
   const v = `?v=${__BUILD_ID__}`;
   const urls = want === 'ielts'
@@ -101,11 +123,6 @@ document.querySelectorAll<HTMLElement>('[data-enter]').forEach((b) => b.addEvent
   const ex = b.dataset.exam as Exam | undefined;
   if (ex) void startApp(ex); else openDialog();
 }));
-// Switching the test inside the app (TOEFL <-> IELTS).
-window.addEventListener('bandsix:exam', (e) => {
-  const ex = (e as CustomEvent).detail as Exam;
-  if (ex === 'toefl' || ex === 'ielts') void startApp(ex);
-});
 document.querySelectorAll<HTMLAnchorElement>('.logo').forEach((a) =>
   a.addEventListener('click', (e) => {
     e.preventDefault();
@@ -113,7 +130,7 @@ document.querySelectorAll<HTMLAnchorElement>('.logo').forEach((a) =>
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }),
 );
-window.addEventListener('bandsix:landing', () => {
+window.addEventListener('prepvio:landing', () => {
   try { sessionStorage.removeItem(IN_APP_KEY); } catch { /* ignore */ }
   history.replaceState(null, '', location.pathname);
   showLanding();
@@ -131,7 +148,7 @@ async function ensureLatest() {
     if (!r.ok) return;
     const { id } = (await r.json()) as { id?: string };
     if (!id || id === __BUILD_ID__) return;
-    const guard = `bandsix.reloaded.${id}`;
+    const guard = `prepvio.reloaded.${id}`;
     if (sessionStorage.getItem(guard)) return;
     sessionStorage.setItem(guard, '1');
     location.replace(`${location.pathname}?v=${id}`);

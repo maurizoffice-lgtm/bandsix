@@ -1,0 +1,31 @@
+/* Account dialog, nav button, settings panel */
+.lp-nav-act{display:flex;gap:8px;align-items:center}
+.lp-btn-ghost{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.28);padding:9px 16px;border-radius:12px;font-size:14px}
+.lp-btn-ghost:hover{background:rgba(255,255,255,.08)}
+.acc-card{width:min(460px,100%)}
+.acc-card h2{margin-bottom:14px}
+.acc-form{display:grid;gap:14px;margin-top:4px}
+.acc-field{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+.acc-field input{font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.acc-field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.acc-submit{width:100%;justify-content:center;margin-top:4px}
+.acc-submit:disabled{opacity:.6;cursor:wait}
+.acc-msg{margin:0;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-size:14px}
+.acc-msg[hidden]{display:none}
+.acc-lead{color:var(--muted);line-height:1.55;margin:0 0 14px}
+.acc-links{margin:16px 0 0;font-size:14px;color:var(--muted)}
+.acc-links .link-btn,.acc-card .link-btn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+.acc-google{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:#1f1f1f;font-weight:600;text-decoration:none}
+.acc-google:hover{background:#f7f7fb}
+.acc-g{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0);color:#fff;font-size:12px;font-weight:800}
+.acc-or{display:flex;align-items:center;gap:10px;margin:16px 0 6px;color:var(--muted);font-size:13px}
+.acc-or::before,.acc-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.acc-panel{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.acc-panel[hidden]{display:none}
+.acc-panel p{margin:4px 0 0}
+.acc-del{flex-basis:100%;display:grid;gap:8px}
+.acc-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;background:var(--night);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);font-size:14px;max-width:calc(100% - 32px)}
+.acc-toast[hidden]{display:none}
+@media (max-width:640px){.lp-nav-act .lp-btn-ghost{padding:8px 12px}}
+.acc-pass{flex:1;min-width:220px}
+.acc-panel .row{gap:8px;flex-wrap:wrap}
