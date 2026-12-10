@@ -22,6 +22,15 @@ Neue Oberfläche: `index.html`, `src/theme.css`, `src/landing.css`, `public/ext/
 3. Im Repository: **Settings → Pages → Build and deployment → Source: „GitHub Actions“** auswählen.
 4. Nach etwa 2 Minuten ist die Seite unter `https://DEIN-NAME.github.io/bandsix/` erreichbar. Jede Änderung auf `main` wird automatisch neu veröffentlicht.
 
+## Für Mauriz: Umzug auf Cloudflare Pages unter prepvio.de (kostenlos)
+
+Cloudflare baut die Seite direkt aus dem GitHub-Repository und liefert sie unter `prepvio.de` aus.
+
+1. Cloudflare → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → GitHub verbinden und das Repository `bandsix` wählen.
+2. Build-Einstellungen: Framework „None“, **Build command** `npm run build`, **Build output directory** `dist`. Unter „Environment variables“ `NODE_VERSION` = `22` setzen. `BASE_PATH` nicht setzen, denn unter der eigenen Domain liegt die Seite im Hauptpfad.
+3. Nach dem ersten Build: Projekt → **Custom domains** → `prepvio.de` hinzufügen (und `www.prepvio.de`). Die DNS-Einträge legt Cloudflare selbst an, weil die Domain schon dort liegt.
+4. Jede Änderung auf `main` wird danach automatisch veröffentlicht. Der Ordner `functions/` antwortet ohne Schlüssel nur mit „nicht konfiguriert“ und ist damit harmlos, bis die KI-Anbindung scharf geschaltet wird.
+
 ## Für Entwickler
 
 ```bash
