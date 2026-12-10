@@ -5,6 +5,8 @@ import './generated/prototype.css';
 import './theme.css';
 import './landing.css';
 import { createRuntime } from './runtime';
+import './account.css';
+import { account } from './account';
 import { LEGACY_FILES } from './generated/legacy-files';
 import { IELTS_FILES } from './generated/ielts-files';
 
@@ -83,6 +85,8 @@ async function startApp(exam?: Exam) {
   if (started) return;
   started = want;
   window.claude = createRuntime();
+  // Load the account's progress into this browser before the trainer reads it (give up after 4 s).
+  await Promise.race([account.ready, new Promise((r) => setTimeout(r, 4000))]);
   // Cache-bust with the build id so a new deploy is picked up immediately.
   const v = `?v=${__BUILD_ID__}`;
   const urls = want === 'ielts'

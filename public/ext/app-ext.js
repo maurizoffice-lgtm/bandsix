@@ -792,6 +792,8 @@
 
   function viewMore(){
     const out = [sectionTitle('Einstellungen', 'Alles, was du umstellen kannst', 'Tempo, Stimmen, Mikrofon, Zugang und deine Daten. Gilt für diesen Browser.')];
+    const ACC = window.prepvioAccount;
+    if (ACC && ACC.available()){ out.push(sectionTitle(null, 'Konto', 'Mit Konto ist dein Fortschritt gesichert und auf deinen Geräten verfügbar.')); out.push(ACC.panel()); }
     out.push(sectionTitle(null, 'Audio und Mikrofon', 'Tempo der Hörtexte (Standard 1,15x wie unter Muttersprachlern), Stimmen und Spracherkennung.'));
     out.push(settingsPanel());
     if (!DICT) out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Spracherkennung gibt es in Chrome, Edge und Safari. In anderen Browsern sprichst du laut und tippst optional mit.'));
@@ -803,7 +805,7 @@
       ci.addEventListener('keydown', e=>{ if (e.key==='Enter') go(); });
       out.push(h('div',{class:'panel row'}, ci, h('button',{class:'btn primary', onclick:go}, 'Freischalten')));
     }
-    out.push(sectionTitle(null, 'Daten sichern', 'Dein Fortschritt liegt nur in diesem Browser. Sichere ihn als Datei, um ihn auf ein anderes Gerät mitzunehmen oder vor dem Löschen des Browserverlaufs zu schützen.'));
+    out.push(sectionTitle(null, 'Daten sichern', ACC && ACC.user() ? 'Dein Fortschritt ist in deinem Konto gesichert. Zusätzlich kannst du ihn als Datei speichern.' : 'Ohne Konto liegt dein Fortschritt nur in diesem Browser. Sichere ihn als Datei, um ihn auf ein anderes Gerät mitzunehmen oder vor dem Löschen des Browserverlaufs zu schützen.'));
     const file = h('input',{type:'file', accept:'application/json,.json', hidden:true, onchange:e=>{ const f=e.target.files[0]; if (f) importData(f); }});
     let armed = false;
     const reset = h('button',{class:'btn ghost danger', onclick:()=>{
