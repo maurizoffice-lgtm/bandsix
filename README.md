@@ -1,7 +1,7 @@
 # Prepvio
 
 Trainingsplattform für den akademischen Englischtest im Format ab 2026 (Bänder 1–6).
-Name seit 10.12.2026: „Prepvio“ (vorher Arbeitstitel „Bandsix“). Das GitHub-Repository heißt weiterhin `bandsix`, deshalb steht die Adresse der Testseite noch unter `/bandsix/`. Alte Speicherstände (`bandsix.*` im Browser) werden beim Start automatisch nach `prepvio.*` übernommen.
+Name seit 10.12.2026: „Prepvio“ (vorher Arbeitstitel „Bandsix“). Das GitHub-Repository heißt seit 10.12.2026 ebenfalls `prepvio`, die Testseite auf GitHub Pages liegt unter `/prepvio/`; die eigentliche Adresse ist `prepvio.de`. Alte Speicherstände (`bandsix.*` im Browser) werden beim Start automatisch nach `prepvio.*` übernommen.
 
 ## Was drin ist
 
@@ -17,10 +17,19 @@ Neue Oberfläche: `index.html`, `src/theme.css`, `src/landing.css`, `public/ext/
 
 ## Für Mauriz: veröffentlichen mit GitHub Pages (kostenlos)
 
-1. Auf github.com ein **neues Repository** anlegen, z. B. `bandsix` (öffentlich, denn GitHub Pages ist für private Repos nur mit Bezahlkonto möglich).
+1. Auf github.com ein **neues Repository** anlegen, z. B. `prepvio` (öffentlich, denn GitHub Pages ist für private Repos nur mit Bezahlkonto möglich).
 2. Den Code hochladen (das übernimmt Claude, sobald GitHub verbunden ist).
 3. Im Repository: **Settings → Pages → Build and deployment → Source: „GitHub Actions“** auswählen.
-4. Nach etwa 2 Minuten ist die Seite unter `https://DEIN-NAME.github.io/bandsix/` erreichbar. Jede Änderung auf `main` wird automatisch neu veröffentlicht.
+4. Nach etwa 2 Minuten ist die Seite unter `https://DEIN-NAME.github.io/prepvio/` erreichbar. Jede Änderung auf `main` wird automatisch neu veröffentlicht.
+
+## Für Mauriz: Umzug auf Cloudflare Pages unter prepvio.de (kostenlos)
+
+Cloudflare baut die Seite direkt aus dem GitHub-Repository und liefert sie unter `prepvio.de` aus.
+
+1. Cloudflare → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → GitHub verbinden und das Repository `prepvio` wählen.
+2. Build-Einstellungen: Framework „None“, **Build command** `npm run build`, **Build output directory** `dist`. Unter „Environment variables“ `NODE_VERSION` = `22` setzen. `BASE_PATH` nicht setzen, denn unter der eigenen Domain liegt die Seite im Hauptpfad.
+3. Nach dem ersten Build: Projekt → **Custom domains** → `prepvio.de` hinzufügen (und `www.prepvio.de`). Die DNS-Einträge legt Cloudflare selbst an, weil die Domain schon dort liegt.
+4. Jede Änderung auf `main` wird danach automatisch veröffentlicht. Der Ordner `functions/` antwortet ohne Schlüssel nur mit „nicht konfiguriert“ und ist damit harmlos, bis die KI-Anbindung scharf geschaltet wird.
 
 ## Für Entwickler
 
