@@ -208,24 +208,19 @@ IELTS_ADD('il4', [
 {
   id: "mC_il4",
   mock: true,
-  title: "The history of street lighting",
-  setting: "A lecture in an urban history course about how city streets came to be lit at night.",
+  title: "How desert ants find their way home",
+  setting: "A lecture in an animal behaviour course about navigation in desert ants.",
   lines: [
-    ["Lecturer", "glassy", "Good morning. Today I want to look at something we take completely for granted: the light in our streets at night. For most of human history, cities were almost totally dark after sunset, and that darkness shaped how people lived."],
-    ["Lecturer", "glassy", "In medieval European towns, there was no public lighting at all. People who had to go out at night either carried a lantern or paid someone to walk in front of them with a burning torch. These torch-carriers were known in London as link-boys, and they were a common sight well into the eighteenth century."],
-    ["Lecturer", "glassy", "The first attempts at organised lighting were not really about helping people see. They were about crime. Authorities in several cities ordered householders to hang a lantern outside their door on dark nights. In Paris in the late seventeenth century, the police chief went further and had lanterns with candles hung in the middle of the streets, paid for by a special tax."],
-    ["Lecturer", "glassy", "The next big step came with oil lamps. By the eighteenth century, many large cities had lamps burning whale oil or vegetable oil. They were brighter than candles, but they had a serious drawback. Each lamp had to be cleaned, filled and lit by hand every single evening, which required an army of lamplighters."],
-    ["Lecturer", "glassy", "The real revolution was gas. In the early nineteenth century, engineers discovered that the gas produced by heating coal could be piped underground and burned in lamps. London was one of the first cities to adopt gas lighting on a large scale, and within a few decades it had spread to cities across Europe and North America."],
-    ["Lecturer", "glassy", "Gas light changed city life enormously. Shops could stay open later, and the evening became a time for entertainment and shopping, not just for staying at home. Historians sometimes describe this as the invention of nightlife."],
-    ["Lecturer", "glassy", "But gas was far from perfect. The lamps still had to be lit one by one, and leaks were a constant danger. There were explosions, and the burning gas also produced soot, which blackened buildings and ceilings."],
-    ["Lecturer", "glassy", "In the late nineteenth century, electricity arrived. The first electric street lights were arc lamps, in which a spark jumps between two carbon rods. Arc lamps were extremely bright, so bright, in fact, that people complained about the glare. Some American cities even built tall towers to hold the lamps high above the streets, hoping to light whole districts from a single point."],
-    ["Lecturer", "glassy", "The tower idea was soon abandoned, and the incandescent bulb, with its glowing filament, took over. It was softer, cheaper and easier to maintain."],
-    ["Lecturer", "glassy", "In the twentieth century the most important development was the sodium lamp, which became common from the 1930s onwards. You'll know its light, that strong orange or yellow glow. Sodium lamps were very efficient, which is why cities loved them, but because of their colour, they made it almost impossible to tell colours apart. A red car and a brown car looked exactly the same."],
-    ["Lecturer", "glassy", "Today, of course, most cities are replacing these lamps with LEDs. The main reason is cost. LEDs use far less energy and last much longer, so cities save a great deal of money on electricity and maintenance."],
-    ["Lecturer", "glassy", "LEDs also have a feature that older lamps lacked: they can be controlled precisely. Lights can be dimmed late at night when the streets are empty, and directed downwards so that less light escapes into the sky."],
-    ["Lecturer", "glassy", "However, LEDs have created new problems. Early LED street lights gave off a cold, bluish light. Research suggests that blue light at night can disturb the sleep of people living nearby, and it also affects wildlife. Many insects are attracted to it, and some birds are confused by it when they migrate at night."],
-    ["Lecturer", "glassy", "As a result, many cities are now choosing warmer, more yellow LEDs, which seem to cause fewer problems."],
-    ["Lecturer", "glassy", "So, in a way, we've come full circle. For centuries the aim was simply more light. Now the challenge is the right amount of light, in the right place, at the right time. Next week we'll look at how all this connects to the movement to protect dark skies."]
+    ["Lecturer", "glassy", "Good morning. Today we're going to look at a creature that solves one of the hardest problems in animal behaviour with a brain smaller than a pinhead: the desert ant of North Africa."],
+    ["Lecturer", "glassy", "These ants feed mainly on insects that have died from the heat. So, unusually, they go out to search for food in the middle of the day, when the surface of the sand can be hotter than sixty degrees. The heat is dangerous for them too, but it keeps away the lizards that would otherwise eat them."],
+    ["Lecturer", "glassy", "An ant may wander more than a hundred metres from its nest, following a twisting path as it searches. But once it finds food, it doesn't retrace that path. It runs back in a straight line, directly to the nest entrance, which is just a small hole in the sand. How does it do that?"],
+    ["Lecturer", "glassy", "The answer is a process called path integration. As the ant moves, it keeps a running record of every direction it has taken and every distance it has covered, and from this it continuously calculates the direction and distance back home. Sailors used to do something similar before satellite navigation, and they called it dead reckoning."],
+    ["Lecturer", "glassy", "For direction, the ant uses the sun as a compass. But the sun is often hidden by its own body, or low on the horizon. So it also relies on the pattern of polarised light across the sky, which humans can't see. Special cells in the upper part of the ant's eyes detect this pattern, and if they're covered with paint, the ant loses its way."],
+    ["Lecturer", "glassy", "Distance was more of a puzzle. One idea was that the ants simply measure how long they've been walking. But researchers showed that they actually count their steps. In a famous experiment, ants walked to a feeder, and then some of them had tiny stilts attached to their legs, made from pig bristles, while others had their legs shortened. The ants on stilts took longer steps and overshot the nest, while the others stopped too early."],
+    ["Lecturer", "glassy", "Path integration has one weakness: small errors build up over long journeys. So near the nest, the ants switch to a second strategy. They memorise the appearance of landmarks around the entrance, such as stones or bushes, almost like a photograph, and compare what they see with that stored image."],
+    ["Lecturer", "glassy", "Where there are no landmarks at all, on completely flat salt pans, ants have been shown to use smell instead. When researchers placed odours near the nest, the ants learnt to use them as signposts."],
+    ["Lecturer", "glassy", "Why does all this matter beyond biology? Engineers designing small robots that need to move without satellite signals, for example inside buildings or on other planets, have borrowed ideas from these ants. One robot uses a light sensor modelled on the ant's eye to find its direction, and it has successfully returned home over distances of several metres."],
+    ["Lecturer", "glassy", "Next time we'll look at how honeybees tell each other where food is, which raises a whole new set of questions."]
   ],
   groups: [
     {
@@ -233,16 +228,16 @@ IELTS_ADD('il4', [
       instr: "Complete the notes below. Write ONE WORD ONLY for each answer.",
       limit: 1,
       qs: [
-        { q: "Medieval towns: people paid link-boys to carry a burning ___ in front of them", acc: ["torch"], ex: "Man bezahlte jemanden \"to walk in front of them with a burning torch\"." },
-        { q: "Early organised lighting was mainly intended to reduce ___", acc: ["crime"], ex: "\"They were not really about helping people see. They were about crime.\"" },
-        { q: "Paris: candle lanterns were funded by a special ___", acc: ["tax"], ex: "Die Laternen in Paris wurden \"paid for by a special tax\"." },
-        { q: "Oil lamps had to be cleaned, filled and lit by ___ every evening", acc: ["hand"], ex: "\"Each lamp had to be cleaned, filled and lit by hand every single evening.\"" },
-        { q: "Gas lamps used gas made by heating ___", acc: ["coal"], ex: "\"the gas produced by heating coal could be piped underground\"." },
-        { q: "Gas lamps produced ___, which made buildings dirty", acc: ["soot"], ex: "\"the burning gas also produced soot, which blackened buildings and ceilings\"." },
-        { q: "Arc lamps caused complaints because of their ___", acc: ["glare"], ex: "Die Bogenlampen waren so hell, dass \"people complained about the glare\"." },
-        { q: "Sodium lamps made it hard to distinguish ___", acc: ["colours", "colors"], ex: "\"they made it almost impossible to tell colours apart\" – ein rotes und ein braunes Auto sahen gleich aus." },
-        { q: "Main reason cities switch to LEDs: ___", acc: ["cost", "costs"], ex: "\"The main reason is cost.\" LEDs sparen Strom und Wartung." },
-        { q: "Bluish LED light can disturb people's ___", acc: ["sleep"], ex: "\"blue light at night can disturb the sleep of people living nearby\"." }
+        { q: "The ants search in the hottest part of the day, which protects them from ___.", acc: ["lizards"], ex: "Die Hitze \"keeps away the lizards that would otherwise eat them\"." },
+        { q: "After finding food, an ant returns home in a straight ___.", acc: ["line"], ex: "\"It runs back in a straight line\"." },
+        { q: "Sailors used a similar method known as dead ___.", acc: ["reckoning"], ex: "\"they called it dead reckoning\"." },
+        { q: "The ant uses the sun as a ___.", acc: ["compass"], ex: "\"the ant uses the sun as a compass\"." },
+        { q: "Cells in the ant's eyes detect patterns of ___ light.", acc: ["polarised", "polarized"], ex: "\"the pattern of polarised light across the sky\"." },
+        { q: "Ants measure distance by counting their ___.", acc: ["steps"], ex: "\"they actually count their steps\"." },
+        { q: "Ants given stilts ___ the nest.", acc: ["overshot"], ex: "\"The ants on stilts took longer steps and overshot the nest\"." },
+        { q: "Near the nest, ants memorise the appearance of ___.", acc: ["landmarks"], ex: "\"They memorise the appearance of landmarks around the entrance\"." },
+        { q: "On flat salt pans, ants can use ___ as signposts.", acc: ["smell", "odours", "odors"], ex: "\"ants have been shown to use smell instead\" – Gerüche als Wegweiser." },
+        { q: "One robot uses a light ___ based on the ant's eye.", acc: ["sensor"], ex: "\"a light sensor modelled on the ant's eye\"." }
       ]
     }
   ]
