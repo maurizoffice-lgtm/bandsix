@@ -19,11 +19,21 @@ describe('passes', () => {
     const e = entitlement([p('basis', 0), p('plus', 10)], 11 * D);
     expect(e).toMatchObject({ plan: 'plus', mocks: 6, weakTraining: true, expiresAt: 30 * D });
   });
-  it('add-on: +4 mocks only with an active pass, max 10', () => {
+  it('mock test pack: sold on its own, next 4 tests, 30 days from purchase', () => {
     expect(entitlement([p('plus', 0), p('addon', 1)], 2 * D).mocks).toBe(10);
-    expect(entitlement([p('basis', 0), p('addon', 1)], 2 * D).mocks).toBe(7);
-    expect(entitlement([p('basis', 0), p('addon', 40)], 41 * D).active).toBe(false);
-    expect(entitlement([p('plus', 0), p('addon', 1), p('addon', 2)], 3 * D).mocks).toBe(10);
+    expect(entitlement([p('basis', 0), p('addon', 1)], 2 * D)).toMatchObject({ mocks: 7, open: [0, 1, 2, 3, 4, 5, 6] });
+    // without a pass: only the pack's own tests, no training features
+    const solo = entitlement([p('addon', 0)], 1 * D);
+    expect(solo).toMatchObject({ active: false, plan: null, mocks: 4, open: [0, 1, 2, 3], errorBook: false, aiTrain: 0, packUntil: 30 * D, mockSince: 0 });
+    expect(entitlement([p('addon', 0)], 30 * D).mocks).toBe(0);
+    // independent of the pass: the pack outlives an expired pass
+    const after = entitlement([p('basis', 0), p('addon', 20)], 35 * D);
+    expect(after).toMatchObject({ active: false, open: [3, 4, 5, 6], owned: 7 });
+    // a pass bought after a pack adds new tests and reopens all owned ones
+    expect(entitlement([p('addon', 0), p('basis', 40)], 41 * D)).toMatchObject({ active: true, open: [0, 1, 2, 3, 4, 5, 6] });
+    // never more than 10, never a test twice
+    expect(entitlement([p('plus', 0), p('addon', 1), p('addon', 2)], 3 * D)).toMatchObject({ mocks: 10, owned: 10 });
+    expect(entitlement([p('addon', 0), p('addon', 1), p('addon', 2)], 3 * D).open).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
   it('extension adds 30 days; after expiry it restarts', () => {
     expect(entitlement([p('basis', 0), p('extend', 20)], 21 * D).expiresAt).toBe(60 * D);
@@ -46,8 +56,8 @@ describe('vouchers', () => {
 });
 
 describe('mock delivery', () => {
-  it('hands out the first n mocks in order', () => {
+  it('hands out the open mocks', () => {
     const c = { order: ['A', 'B', 'C'], mocks: { A: { cw: [{ id: 'a' }] }, B: { cw: [{ id: 'b' }], lcr: [{ id: 'x' }] }, C: { cw: [{ id: 'c' }] } } };
-    expect(mockItems(c, 2)).toEqual({ ids: ['A', 'B'], items: { cw: [{ id: 'a' }, { id: 'b' }], lcr: [{ id: 'x' }] } });
+    expect(mockItems(c, [0, 1])).toEqual({ ids: ['A', 'B'], items: { cw: [{ id: 'a' }, { id: 'b' }], lcr: [{ id: 'x' }] } });
   });
 });

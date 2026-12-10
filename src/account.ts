@@ -17,6 +17,10 @@ export interface Pass {
   plan: 'basis' | 'plus' | null;
   expiresAt: number | null;
   mocks: number;
+  /** Open mock tests (0-based, fixed order). */
+  open?: number[];
+  /** End of the latest running mock test pack. */
+  packUntil?: number | null;
   aiTrain: number;
   /** AI feedback left in training this pass period. */
   aiLeft?: number;
@@ -200,7 +204,7 @@ async function loadPasses() {
 
 /** Fetches the mock items the pass opens and leaves them for the content scripts (window.__PREPVIO_MOCKS). */
 async function loadMocks(exam: Exam): Promise<void> {
-  if (!user || !passes[exam]?.active) return;
+  if (!user || !passes[exam]?.mocks) return;
   const { status, data } = await api<{ items: Record<string, unknown[]> }>(`/api/mocks?exam=${exam}`);
   if (status === 200) (window as any).__PREPVIO_MOCKS = data.items;
 }
@@ -241,6 +245,7 @@ const ERR: Record<string, string> = {
   voucher_used: 'Diesen Gutschein hast du schon eingelöst.',
   voucher_exhausted: 'Dieser Gutschein ist schon vergeben.',
   needs_pass: 'Dieser Gutschein gilt nur zusammen mit einem aktiven Pass.',
+  all_mocks_owned: 'Du hast schon alle Probetests. Ein weiteres Paket bringt dir nichts Neues.',
 };
 const errText = (code?: string) => (code && ERR[code]) || 'Das hat nicht geklappt. Bitte versuch es noch einmal.';
 
@@ -255,12 +260,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
   return e;
 }
 
+let intro = '';
+
 function closeDialog() {
   if (dlg) dlg.hidden = true;
+  intro = '';
 }
 
-function open(mode: Mode = 'login') {
+/** Opens the account dialog. `lead` explains why it opened (e.g. "free practice needs an account"). */
+function open(mode: Mode = 'login', lead = '') {
   if (!available) return;
+  intro = lead;
   if (!dlg) {
     dlg = el('div', { class: 'exam-dialog acc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Konto' });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(); });
@@ -330,7 +340,7 @@ function render(mode: Mode) {
     }); });
     body = [google(), form, el('p', { class: 'acc-links' }, link('Passwort vergessen?', 'forgot'), ' · ', link('Neues Konto anlegen', 'register'))];
   } else if (mode === 'register') {
-    title = 'Konto anlegen';
+    title = intro ? 'Kostenloses Konto anlegen' : 'Konto anlegen';
     const p = pw('new-password');
     form.append(field('E-Mail', email), field('Passwort (mindestens 10 Zeichen)', p), adultField, msg, submit('Konto anlegen'));
     form.addEventListener('submit', (e) => { e.preventDefault(); void busy(async () => {
@@ -377,7 +387,8 @@ function render(mode: Mode) {
       el('p', { class: 'acc-links' }, link('Zurück zur Anmeldung', 'login'))];
   }
 
-  card.append(close, el('p', { class: 'lp-kicker' }, 'Prepvio-Konto'), el('h2', {}, title), ...body);
+  const lead = intro && (mode === 'register' || mode === 'login') ? el('p', { class: 'acc-lead' }, intro) : null;
+  card.append(close, el('p', { class: 'lp-kicker' }, 'Prepvio-Konto'), el('h2', {}, title), ...(lead ? [lead] : []), ...body);
   dlg.replaceChildren(card);
   card.querySelector<HTMLInputElement>('input')?.focus();
 }
@@ -455,15 +466,21 @@ function passPanel(exam: Exam): HTMLElement {
       box.append(info, b);
       return;
     }
+    const day = (t?: number | null) => new Date(t || 0).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const pack = p && p.packUntil && p.packUntil > Date.now()
+      ? el('p', { class: 'small muted' }, `Probetest-Paket bis ${day(p.packUntil)}.`) : null;
     if (p && p.active && p.plan) {
-      const until = new Date(p.expiresAt || 0).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      info.append(el('b', {}, `${PLAN_NAME[p.plan]} aktiv bis ${until}`),
-        el('p', { class: 'small muted' }, `${p.mocks} ${p.mocks === 1 ? 'Probetest' : 'Probetests'} offen, Fehlerheft${p.weakTraining ? ', Schwächen-Training' : ''}.`),
-        el('p', { class: 'small muted' }, `KI-Feedback im Training: noch ${p.aiLeft ?? p.aiTrain} von ${p.aiTrain}. In den Probetests ist es immer dabei.`));
+      info.append(el('b', {}, `${PLAN_NAME[p.plan]} bis ${day(p.expiresAt)}`),
+        el('p', { class: 'small muted' }, `${p.mocks} ${p.mocks === 1 ? 'Probetest' : 'Probetests'} freigeschaltet, alle Übungsaufgaben, Fehlerheft${p.weakTraining ? ', Schwächen-Training' : ''}.`),
+        el('p', { class: 'small muted' }, `KI-Bewertungen im Training: noch ${p.aiLeft ?? p.aiTrain} von ${p.aiTrain}. In den Probetests sind sie immer inklusive.`));
+      if (pack) info.append(pack);
+    } else if (p && p.mocks > 0) {
+      info.append(el('b', {}, `Probetest-Paket bis ${day(p.packUntil)}`),
+        el('p', { class: 'small muted' }, `${p.mocks} ${p.mocks === 1 ? 'Probetest' : 'Probetests'} freigeschaltet, mit Briefing und KI-Bewertung.`));
     } else if (p && p.plan) {
       info.append(el('b', {}, 'Dein Pass ist abgelaufen'), el('p', { class: 'small muted' }, 'Mit einer Verlängerung geht es mit allen Probetests weiter, die du schon hattest.'));
     } else {
-      info.append(el('b', {}, 'Noch kein Pass'), el('p', { class: 'small muted' }, 'Das Training ist kostenlos. Probetests gibt es im Pass.'));
+      info.append(el('b', {}, 'Noch kein Pass'), el('p', { class: 'small muted' }, 'Die Gratis-Aufgaben kannst du ohne Pass üben. Probetests gibt es im Pass oder im Probetest-Paket.'));
     }
     const code = el('input', { type: 'text', class: 'date-in', placeholder: 'Gutscheincode', 'aria-label': 'Gutscheincode', autocomplete: 'off', autocapitalize: 'characters', maxlength: '40' }) as HTMLInputElement;
     const go = el('button', { class: 'btn primary', type: 'button' }, 'Einlösen') as HTMLButtonElement;

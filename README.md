@@ -63,7 +63,7 @@ So funktioniert das Konto: Anmelden mit E-Mail + Passwort (einmal Bestätigungsl
 
 ## Pässe, Gutscheine und Probetests
 
-- Pässe gelten pro Test (TOEFL und IELTS getrennt): **Basis** 3 Probetests + Fehlerheft, **Plus** 6 Probetests + Schwächen-Training, **Probetest-Paket** +4 zu einem aktiven Pass, **Verlängerung** +30 Tage. Basis → Plus behält das Enddatum. Ein neuer Pass nach Ablauf behält die schon gekauften Probetests und gibt neue dazu. Regeln: `functions/_lib/passes.ts`.
+- Pässe gelten pro Test (TOEFL und IELTS getrennt): **Basis** 3 Probetests + Fehlerheft, **Plus** 6 Probetests + Schwächen-Training, **Probetest-Paket** 4 neue Probetests, auch ohne Pass, 30 Tage ab Kauf, **Verlängerung** +30 Tage. Basis → Plus behält das Enddatum. Ein neuer Pass nach Ablauf behält die schon gekauften Probetests und gibt neue dazu. Regeln: `functions/_lib/passes.ts`.
 - **Probetests liegen nicht mehr auf der Website.** Der Build trennt sie ab (`functions/_content/`), der Server gibt sie nur nach Pass-Prüfung heraus (`/api/mocks`). Wichtig: Im Repository liegen sie noch unter `prototype/`. Deshalb das Repository auf **privat** stellen.
 - **Gutscheine** (für Tester, bis der Shop läuft): Cloudflare → prepvio → Settings → Variables and Secrets → Secret `VOUCHERS`, eine Zeile pro Code: `CODE=test:produkt:anzahl`, z. B.
   ```

@@ -72,6 +72,8 @@ export const MIGRATIONS: string[][] = [
   ],
   // 4: when the person confirmed being at least 18 (Prepvio is 18+)
   [`ALTER TABLE users ADD COLUMN adult_confirmed_at INTEGER`],
+  // 5: tokens per AI call, to see what one grading really costs (no content is stored)
+  [`ALTER TABLE ai_calls ADD COLUMN in_tokens INTEGER`, `ALTER TABLE ai_calls ADD COLUMN out_tokens INTEGER`],
 ];
 
 let ready: Promise<void> | null = null;

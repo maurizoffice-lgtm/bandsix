@@ -62,8 +62,46 @@ export function applyTheme() {
 }
 window.addEventListener('prepvio:theme', applyTheme);
 
+/** Practising needs a (free) account. The test picked before signing up is kept here, so the app
+ *  opens right after registration, e-mail confirmation or Google sign-in. */
+const PENDING_KEY = 'prepvio.pendingExam';
+const ACCOUNT_LEAD = 'Mit deinem kostenlosen Konto übst du sofort los. Dein Fortschritt ist darin gespeichert, auf Laptop und Handy.';
+function setPending(e: Exam | null) {
+  try { if (e) localStorage.setItem(PENDING_KEY, e); else localStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ }
+}
+function pending(): Exam | null {
+  try { const v = localStorage.getItem(PENDING_KEY); return v === 'toefl' || v === 'ielts' ? v : null; } catch { return null; }
+}
+const accountReady = () => Promise.race([account.ready, new Promise((r) => setTimeout(r, 4000))]);
+/** Without a working account server (local preview, outage) practice stays open. */
+const needsAccount = () => account.available() && !account.user();
+
+async function enter(exam: Exam) {
+  await accountReady();
+  if (needsAccount()) {
+    setPending(exam);
+    account.open('register', ACCOUNT_LEAD);
+    return;
+  }
+  setPending(null);
+  void startApp(exam);
+}
+account.onChange(() => {
+  const p = pending();
+  if (p && account.user()) { setPending(null); void startApp(p); }
+});
+
 let started: Exam | null = null;
 async function startApp(exam?: Exam) {
+  if (!started) {
+    await accountReady();
+    if (needsAccount()) {
+      // e.g. a reload after signing out: back to the landing page
+      try { sessionStorage.removeItem(IN_APP_KEY); } catch { /* ignore */ }
+      showLanding();
+      return;
+    }
+  }
   const want: Exam = exam || storedExam() || 'toefl';
   try { localStorage.setItem(EXAM_KEY, want); } catch { /* storage blocked */ }
   // The two trainers share the page; switching after one has loaded needs a fresh page.
@@ -85,8 +123,6 @@ async function startApp(exam?: Exam) {
   if (started) return;
   started = want;
   window.claude = createRuntime();
-  // Load the account's progress into this browser before the trainer reads it (give up after 4 s).
-  await Promise.race([account.ready, new Promise((r) => setTimeout(r, 4000))]);
   // Mock test items are not part of the site; the server sends the ones this person's pass opens.
   await Promise.race([account.loadMocks(want).catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
   // Cache-bust with the build id so a new deploy is picked up immediately.
@@ -115,13 +151,13 @@ function openDialog() {
 dialog?.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const pick = t.closest<HTMLElement>('[data-pick]');
-  if (pick) { closeDialog(); void startApp(pick.dataset.pick as Exam); return; }
+  if (pick) { closeDialog(); void enter(pick.dataset.pick as Exam); return; }
   if (t === dialog || t.closest('[data-close]')) closeDialog();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDialog(); });
 document.querySelectorAll<HTMLElement>('[data-enter]').forEach((b) => b.addEventListener('click', () => {
   const ex = b.dataset.exam as Exam | undefined;
-  if (ex) void startApp(ex); else openDialog();
+  if (ex) void enter(ex); else openDialog();
 }));
 document.querySelectorAll<HTMLAnchorElement>('.logo').forEach((a) =>
   a.addEventListener('click', (e) => {
@@ -161,4 +197,8 @@ void ensureLatest();
 let inApp = false;
 try { inApp = sessionStorage.getItem(IN_APP_KEY) === '1'; } catch { /* ignore */ }
 if (inApp) void startApp();
-else showLanding();
+else {
+  showLanding();
+  // back from the confirmation link or Google with a test picked before: straight into training
+  void accountReady().then(() => { const p = pending(); if (p && account.user()) { setPending(null); void startApp(p); } });
+}

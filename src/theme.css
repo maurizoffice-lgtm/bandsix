@@ -5,7 +5,7 @@
   --hot:#ff6a3d;
   --good:#0f8a5f; --good-soft:#e3f6ee; --bad:#d23b3b; --bad-soft:#fdeaea; --warn:#b46a00; --warn-soft:#fff3dc;
   --sec-r:#0e9384; --sec-l:#7a5af8; --sec-w:#e8590c; --sec-s:#e0457b;
-  --night:#0b0d1f;
+  --night:#1d2040;
   --f-display:"Sora Variable",system-ui,sans-serif;
   --f-body:"Plus Jakarta Sans Variable",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono Variable",ui-monospace,Menlo,monospace;
@@ -265,7 +265,7 @@ body.in-app .site-foot .lp-wrap{max-width:1120px;padding-left:max(16px,env(safe-
 
 /* ================= unified app chrome (matches the landing page) ================= */
 body.in-app{background:var(--bg)}
-body.in-app .bar{background:rgba(11,13,31,.94);border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
+body.in-app .bar{background:rgba(29,32,64,.95);border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
 body.in-app .bar .logo-mk i{background:#a99dff}
 body.in-app .bar .logo-mk i:nth-child(6){background:var(--hot)}
 body.in-app .topnav{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
@@ -823,3 +823,24 @@ body .lp-kicker{text-transform:none;letter-spacing:-.01em;font-family:var(--f-di
 .offer-row .small{margin-top:2px}
 .offer-price{font:700 18px/1 var(--f-display);white-space:nowrap}
 .offer-cur{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+
+/* ===== v3 (Dec 2026): softer night, bigger logo, instant view switches ===== */
+/* Bigger, more present logo in both top bars */
+.lp-nav .logo,.bar .brand.logo{font-size:26px;gap:11px;letter-spacing:-.04em}
+.lp-nav .logo .logo-mk,.bar .brand.logo .logo-mk{height:27px;gap:3px}
+.lp-nav .logo .logo-mk i,.bar .brand.logo .logo-mk i{width:4.5px}
+@media (max-width:640px){
+  .lp-nav .logo,.bar .brand.logo{font-size:22px}
+  .lp-nav .logo .logo-mk,.bar .brand.logo .logo-mk{height:23px}
+}
+/* Switching tabs or training sections redraws the view: no fade-in, so the dark top band
+   never flashes the light page background for a moment. */
+.view{animation:none}
+/* Paused runs ("Weitermachen") keep their distance from whatever follows */
+.resume-list{display:grid;gap:12px;margin:0 0 clamp(16px,2.4vw,24px)}
+.resume-list .resume{margin-top:0}
+.band-dark .resume-list{margin-top:18px;margin-bottom:0}
+/* A little life on interactive cards, without delays */
+.rec:hover,.tcard:hover,.mock:hover,.stile:hover{transform:translateY(-3px)}
+.btn,.lp-btn{transition:transform .15s,box-shadow .2s,background .2s,border-color .2s}
+.btn:active,.lp-btn:active{transform:scale(.98)}

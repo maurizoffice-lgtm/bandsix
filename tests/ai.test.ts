@@ -44,7 +44,7 @@ const grade = (c: string, extra: Record<string, unknown> = {}) =>
 
 beforeEach(async () => {
   resetMigrationState();
-  env = { DB: makeD1(), RESEND_API_KEY: 'test', VOUCHERS: 'TBASE=toefl:basis:9,TPLUS=toefl:plus:9,IBASE=ielts:basis:9' };
+  env = { DB: makeD1(), RESEND_API_KEY: 'test', VOUCHERS: 'TBASE=toefl:basis:9,TPLUS=toefl:plus:9,IBASE=ielts:basis:9,TPACK=toefl:addon:9' };
   await migrate(env.DB);
   mails = [];
   prompts = [];
@@ -99,6 +99,23 @@ describe('/api/ai access', () => {
     const locked = await grade(c, { id: 'mem4' });
     expect(locked.status).toBe(403);
     expect(((await locked.json()) as any).code).toBe('mock_locked');
+  });
+
+  it('a mock test pack alone opens AI feedback only in its own mock tests', async () => {
+    const c = await withPass('TPACK');
+    expect((await grade(c, { id: 'mem1' })).status).toBe(200);
+    const train = await grade(c);
+    expect(train.status).toBe(403);
+    expect(((await train.json()) as any).code).toBe('needs_pass');
+    expect(((await (await grade(c, { id: 'mem5' })).json()) as any).code).toBe('mock_locked');
+  });
+
+  it('records the tokens of a call (no content)', async () => {
+    const c = await withPass('TBASE');
+    setModelCall(async () => ({ text: reply, inTokens: 1000, outTokens: 2400 }));
+    expect((await grade(c)).status).toBe(200);
+    const row = await env.DB.prepare('SELECT in_tokens, out_tokens FROM ai_calls').first();
+    expect(row).toEqual({ in_tokens: 1000, out_tokens: 2400 });
   });
 
   it('does not count a failed model call', async () => {
