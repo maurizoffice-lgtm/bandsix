@@ -13,7 +13,7 @@ IELTS_ADD('irp', [
       qs: [
         { q: "Beavers were hunted partly for a substance used in perfume.", a: 0, ex: "Ein duftendes Öl aus Drüsen wurde \"in medicines and perfumes\" verwendet." },
         { q: "By 1900, beavers had disappeared completely from Europe.", a: 1, ex: "Es überlebten \"a few small populations\", also nicht völlig verschwunden." },
-        { q: "Beavers build dams mainly to store food for the winter.", a: 1, ex: "Die Teiche schützen die Eingänge ihrer Baue \"from predators\" – nicht Nahrungsvorrat." },
+        { q: "The ponds created by beaver dams help to protect the animals from predators.", a: 0, ex: "Die Teiche schützen die Eingänge ihrer Baue \"from predators\"." },
         { q: "Water downstream of beaver dams rises less sharply after heavy rain.", a: 0, ex: "\"peak flows below beaver dams are noticeably lower\"." },
         { q: "Beaver ponds remove all pollutants from agricultural land.", a: 1, ex: "Nur \"sediment and some pollutants\" setzen sich ab, nicht alle." },
         { q: "The Scottish study was funded by a farming organisation.", a: 2, ex: "Über die Finanzierung der Studie steht nichts im Text." }
@@ -47,7 +47,7 @@ IELTS_ADD('irp', [
       instr: "Reading Passage 2 has seven paragraphs, A–G. Choose the correct heading for paragraphs B–G from the list of headings below.",
       opts: [
         "i  A military invention with a new purpose",
-        "ii  Disagreement among nations about a common code",
+        "ii  A long dispute over a common standard",
         "iii  An accident and an opportunity",
         "iv  The drawbacks of the books available",
         "v  Official resistance to a better method",
@@ -118,7 +118,7 @@ IELTS_ADD('irp', [
     {
       k: "match",
       sub: "endings",
-      instr: "Complete each sentence with the correct ending, A–F, below.",
+      instr: "Complete each sentence with the correct ending, A–G, below.",
       opts: [
         "A  forces them to decide what is important.",
         "B  are rarely needed by adults today.",

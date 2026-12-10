@@ -84,8 +84,8 @@ IELTS_ADD('il2', [
       qs: [
         { q: "Who built the castle?", o: ["a king", "a rich local family", "a group of merchants"], a: 1, ex: "\"not by a king ... but by a wealthy family who controlled the river crossing\"." },
         { q: "What happened to the castle in the end?", o: ["It was captured in a battle.", "It was destroyed by a fire.", "Its owners left it for a more comfortable home."], a: 2, ex: "Nie erobert; verlassen, \"when the family moved to a more comfortable house nearby\"." },
-        { q: "Why is photography not allowed in the chapel?", o: ["Flash could damage the paintings.", "The chapel is still used for services.", "The room is too dark."], a: 0, ex: "\"the wall paintings are sensitive to flash\"." },
-        { q: "What should visitors do to avoid the spiral staircases?", o: ["use the lift in the north tower", "stay on the ground floor", "ask a member of staff"], a: 0, ex: "\"a lift has been installed in the north tower\"." }
+        { q: "What should visitors do to avoid the spiral staircases?", o: ["use the lift in the north tower", "stay on the ground floor", "ask a member of staff"], a: 0, ex: "\"a lift has been installed in the north tower\"." },
+        { q: "Why is photography not allowed in the chapel?", o: ["Flash could damage the paintings.", "The chapel is still used for services.", "The room is too dark."], a: 0, ex: "\"the wall paintings are sensitive to flash\"." }
       ]
     },
     {

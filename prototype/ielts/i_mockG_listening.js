@@ -71,9 +71,9 @@ IELTS_ADD('il2', [
     ["Teacher", "rounded", "Good evening, everyone, and thank you for coming. I'm Mrs Doyle, head of languages, and I'll be leading this year's exchange with our partner school in Salamanca. I'd like to cover the main arrangements and then answer your questions."],
     ["Teacher", "rounded", "First, the dates. The group will leave on Monday the 10th of March and return on Friday the 21st. That's twelve days in total. We'll fly from Bristol, not from London as in previous years, which saves a long coach journey."],
     ["Teacher", "rounded", "Your children will stay with families of Spanish students, who will then come here to stay with you in June. We've tried to match students according to their interests. Age wasn't really a factor, since they're all fifteen or sixteen, and we didn't try to match by gender either, unless families asked us to."],
-    ["Teacher", "rounded", "Students will attend lessons at the Spanish school in the mornings, but not every day. On three of the days, there are full-day excursions, including one to Madrid and one to a medieval town in the mountains. The afternoons are mostly free time with their host families."],
-    ["Teacher", "rounded", "Now, money. The cost of the trip is four hundred and twenty pounds, which covers flights, insurance and all excursions. Meals with the host family are included, of course. We recommend that students bring about a hundred euros for snacks and souvenirs, but no more than that, please."],
     ["Teacher", "rounded", "On phones. Students may bring them, and we know you'll want to stay in touch. However, we'll be collecting phones during lessons and excursions. This isn't a punishment. We've found that students speak far more Spanish when they aren't constantly messaging friends at home."],
+    ["Teacher", "rounded", "Now, money. The cost of the trip is four hundred and twenty pounds, which covers flights, insurance and all excursions. Meals with the host family are included, of course. We recommend that students bring about a hundred euros for snacks and souvenirs, but no more than that, please."],
+    ["Teacher", "rounded", "Students will attend lessons at the Spanish school in the mornings, but not every day. On three of the days, there are full-day excursions, including one to Madrid and one to a medieval town in the mountains. The afternoons are mostly free time with their host families."],
     ["Teacher", "rounded", "Let me now go through the forms you need to return. The consent form must be signed by both parents if possible, or by one parent with a note if not. The medical form is especially important. Please list any allergies and any medicines your child takes, even ones they only use occasionally."],
     ["Teacher", "rounded", "Each student will also need a European health insurance card. These are free, but they can take up to three weeks to arrive, so please apply this week."],
     ["Teacher", "rounded", "Students also need to bring a small gift for their host family. Something typical of this area is ideal, like local biscuits or a calendar with photos of the town. It doesn't need to be expensive."],
@@ -86,8 +86,8 @@ IELTS_ADD('il2', [
       qs: [
         { q: "What is different about this year's trip?", o: ["It is longer than before.", "The group will fly from a different airport.", "Students will travel by coach."], a: 1, ex: "\"We'll fly from Bristol, not from London as in previous years\"." },
         { q: "How were students matched with host families?", o: ["by age", "by interests", "by gender"], a: 1, ex: "\"according to their interests\"; Alter und Geschlecht spielten keine Rolle." },
-        { q: "What does the trip cost include?", o: ["flights, insurance and excursions", "flights and spending money", "excursions only"], a: 0, ex: "\"covers flights, insurance and all excursions\"." },
-        { q: "Why will phones be collected at times?", o: ["to prevent them from being stolen", "to encourage students to speak Spanish", "because the Spanish school bans them"], a: 1, ex: "\"students speak far more Spanish when they aren't constantly messaging\"." }
+        { q: "Why will phones be collected at times?", o: ["to prevent them from being stolen", "to encourage students to speak Spanish", "because the Spanish school bans them"], a: 1, ex: "\"students speak far more Spanish when they aren't constantly messaging\"." },
+        { q: "What does the trip cost include?", o: ["flights, insurance and excursions", "flights and spending money", "excursions only"], a: 0, ex: "\"covers flights, insurance and all excursions\"." }
       ]
     },
     {
@@ -95,8 +95,8 @@ IELTS_ADD('il2', [
       instr: "Complete the notes below. Write ONE WORD AND/OR A NUMBER for each answer.",
       limit: 1,
       qs: [
-        { q: "Number of days with full-day excursions: ___", acc: ["3", "three"], ex: "\"On three of the days, there are full-day excursions\"." },
         { q: "Recommended spending money: ___ euros", acc: ["100", "hundred", "a hundred", "one hundred"], ex: "\"about a hundred euros for snacks and souvenirs\"." },
+        { q: "Number of days with full-day excursions: ___", acc: ["3", "three"], ex: "\"On three of the days, there are full-day excursions\"." },
         { q: "Medical form: list allergies and all ___", acc: ["medicines"], ex: "\"any medicines your child takes, even ones they only use occasionally\"." },
         { q: "Apply for the health insurance card this ___", acc: ["week"], ex: "Dauert bis zu drei Wochen, \"so please apply this week\"." },
         { q: "Gift idea: local biscuits or a ___ with photos of the town", acc: ["calendar"], ex: "\"local biscuits or a calendar with photos of the town\"." },
@@ -140,10 +140,10 @@ IELTS_ADD('il3', [
       instr: "Choose the correct letter, A, B or C.",
       qs: [
         { q: "What surprised Hana about the theatre?", o: ["Its shows received poor reviews.", "Few younger people were aware of it.", "Its audience was growing quickly."], a: 1, ex: "Gute Kritiken, aber \"hardly anyone under forty knows the theatre exists\"." },
+        { q: "What did the manager ask the students to do?", o: ["attract younger people while keeping the current audience", "find ways to reduce the theatre's costs", "plan a new programme of shows"], a: 0, ex: "\"suggest ways to reach younger people without losing the existing audience\"." },
         { q: "What does the manager not want to change?", o: ["the programme of shows", "the ticket prices", "the opening hours of the café"], a: 0, ex: "\"She doesn't want to change the programme itself.\"" },
         { q: "Why is the existing student discount rarely used?", o: ["It is too small.", "It is only available in person.", "Students do not know about it."], a: 1, ex: "Man muss den Studentenausweis \"at the box office in person\" zeigen." },
-        { q: "What does Leo like about the bring-a-friend offer?", o: ["It makes use of the theatre's loyal audience.", "It is certain to attract young people.", "It will increase ticket prices."], a: 0, ex: "\"That's clever, because it uses the loyal audience.\"" },
-        { q: "What does Hana suggest for the report?", o: ["a short summary at the beginning", "a section on competitors", "detailed audience statistics"], a: 0, ex: "\"a short summary at the start, no more than a page\"." }
+        { q: "What does Leo like about the bring-a-friend offer?", o: ["It makes use of the theatre's loyal audience.", "It is certain to attract young people.", "It will increase ticket prices."], a: 0, ex: "\"That's clever, because it uses the loyal audience.\"" }
       ]
     },
     {

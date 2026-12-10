@@ -207,7 +207,7 @@ IELTS_ADD('il4', [
         { q: "Some animals keep glowing ___ in special organs.", acc: ["bacteria"], ex: "\"they host bacteria that glow\"." },
         { q: "Some predators use ___ light that their prey cannot see.", acc: ["red"], ex: "\"they produce red light, which their prey can't detect\"." },
         { q: "The anglerfish uses a glowing ___ to attract fish.", acc: ["lure"], ex: "\"a glowing lure hanging in front of its mouth\"." },
-        { q: "Some shrimp release a glowing ___ when attacked.", acc: ["cloud"], ex: "\"release a cloud of glowing liquid\"." },
+        { q: "Some shrimp release a cloud of glowing ___ when attacked.", acc: ["liquid"], ex: "\"release a cloud of glowing liquid\"." },
         { q: "Counter-illumination makes an animal's ___ disappear.", acc: ["shadow"], ex: "\"animals can make their shadow disappear\"." },
         { q: "Some fish flash lights in rhythms, like a ___.", acc: ["code"], ex: "\"in particular rhythms, like a code\"." },
         { q: "Special cameras work in very low ___.", acc: ["light"], ex: "\"cameras that work in extremely low light\"." },

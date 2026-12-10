@@ -128,7 +128,9 @@ IELTS_ADD('il3', [
     ["Leon", "glassy", "We've got a slide on those. The point we make is that they allow turbines in much deeper water, further from the coast. The difficulty is that they're still far more expensive per unit of power."],
     ["Dr Harlow", "rounded", "Fine. What about maintenance? That's often overlooked."],
     ["Aisha", "airy", "We found a case study about a wind farm in the North Sea. What surprised us was that the biggest maintenance problem wasn't storms. It was that the weather often made it impossible for boats to get the technicians out to the turbines, so small faults took weeks to fix."],
-    ["Dr Harlow", "rounded", "Exactly. Access is the key issue. Good. Now, the environmental part. Who's doing that?"],
+    ["Dr Harlow", "rounded", "Exactly. Access is the key issue. Good. And one suggestion for the ending: finish with a question for the audience rather than a summary slide. It tends to start a better discussion."],
+    ["Aisha", "airy", "OK, we'll think of a good one."],
+    ["Dr Harlow", "rounded", "Now, the environmental part. Who's doing that?"],
     ["Leon", "glassy", "Me. I'm looking at birds, fish, and noise during construction."],
     ["Dr Harlow", "rounded", "Let's go through your sources. You mentioned you're using several kinds of material. What did you think of them?"],
     ["Leon", "glassy", "Well, the government report was really useful because it summarises loads of studies, but it's six years old, so some of the numbers are out of date."],
@@ -139,8 +141,7 @@ IELTS_ADD('il3', [
     ["Aisha", "airy", "We also read a newspaper article quoting local fishermen. It was the only source that talked about how the wind farms affected people's jobs. It's not scientific, but it gives a perspective that the others don't."],
     ["Dr Harlow", "rounded", "Good. And the industry website?"],
     ["Leon", "glassy", "It had the clearest diagrams of anything we found. We're going to borrow a couple of those, with credit, obviously."],
-    ["Dr Harlow", "rounded", "Fine. One last suggestion: finish with a question for the audience rather than a summary slide. It tends to start a better discussion."],
-    ["Aisha", "airy", "OK, we'll think of a good one."]
+    ["Dr Harlow", "rounded", "Fine. I think you're in good shape. See you on Thursday."]
   ],
   groups: [
     {
@@ -149,8 +150,8 @@ IELTS_ADD('il3', [
       qs: [
         { q: "What do the students now consider the main advantage of offshore sites?", o: ["There is more space at sea.", "The wind is stronger and more reliable.", "They are far from where people live."], a: 1, ex: "Ursprünglich Platz, aber \"the bigger factor is that the wind at sea is stronger and much more consistent\"." },
         { q: "How will the students deal with foundation types?", o: ["They will explain all three in detail.", "They will leave them out of the presentation.", "They will focus on one and mention the others briefly."], a: 2, ex: "Nur den häufigsten Typ ausführlich, die anderen kurz mit Diagramm." },
-        { q: "According to the case study, what was the main maintenance problem?", o: ["Storms damaged the turbines.", "Technicians often could not reach the turbines.", "Spare parts were difficult to obtain."], a: 1, ex: "Wegen des Wetters kamen Boote mit Technikern oft nicht hinaus." },
         { q: "What do the students say about floating turbines?", o: ["They can be used in deeper water but are more expensive.", "They are now cheaper than fixed turbines.", "They are too unreliable to be used yet."], a: 0, ex: "Tieferes Wasser möglich, aber \"far more expensive per unit of power\"." },
+        { q: "According to the case study, what was the main maintenance problem?", o: ["Storms damaged the turbines.", "Technicians often could not reach the turbines.", "Spare parts were difficult to obtain."], a: 1, ex: "Wegen des Wetters kamen Boote mit Technikern oft nicht hinaus." },
         { q: "What does Dr Harlow suggest for the end of the presentation?", o: ["asking the audience a question", "showing a summary slide", "playing part of a documentary"], a: 0, ex: "\"finish with a question for the audience rather than a summary slide\"." }
       ]
     },
@@ -208,7 +209,7 @@ IELTS_ADD('il4', [
       qs: [
         { q: "Before reform, postage was paid by the ___ of the letter.", acc: ["receiver", "recipient"], ex: "\"the cost was paid not by the sender but by the person who received the letter\" (receiver)." },
         { q: "The price depended on distance and the number of ___ of paper.", acc: ["sheets"], ex: "\"the number of sheets of paper it contained\"." },
-        { q: "Some people put coded marks on the ___ and then refused the letter.", acc: ["envelope"], ex: "\"small marks on the outside of the envelope\"." },
+        { q: "Some people put coded marks on the outside of the ___ and then refused the letter.", acc: ["envelope"], ex: "\"small marks on the outside of the envelope\"." },
         { q: "Members of parliament sometimes sold their ___ to others.", acc: ["signatures"], ex: "\"some even sold their signatures\"." },
         { q: "Hill argued the main cost was in ___ letters, not transporting them.", acc: ["handling"], ex: "\"the real cost of a letter lay not in carrying it but in handling it\"." },
         { q: "The first stamp was printed in black, which made the cancellation ___ difficult to see.", acc: ["mark"], ex: "\"the red mark was hard to see on black\"." },

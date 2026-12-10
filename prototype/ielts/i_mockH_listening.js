@@ -38,7 +38,7 @@ IELTS_ADD('il1', [
       limit: 1,
       qs: [
         { q: "Arrival: Sunday ___ August", acc: ["9", "9th", "ninth"], ex: "\"Arriving on Sunday the 9th\"." },
-        { q: "Accommodation: large ___", acc: ["tent"], ex: "\"A tent. A big one, though.\"" },
+        { q: "Will sleep in: one large ___", acc: ["tent"], ex: "\"A tent. A big one, though.\"" },
         { q: "Extra: ___ (for a small fridge)", acc: ["electricity"], ex: "\"we've got a small fridge now, so yes\" – Strom." },
         { q: "Price per night: £___", acc: ["44", "forty-four"], ex: "32 Pfund + 3 × 4 Pfund = 44." },
         { q: "Surname: ___", acc: ["Haverstock"], ex: "Er buchstabiert \"H-A-V-E-R-S-T-O-C-K\"." },
@@ -148,6 +148,7 @@ IELTS_ADD('il3', [
       k: "mcq3",
       instr: "Choose the correct letter, A, B or C.",
       qs: [
+        { q: "How long did the study last?", o: ["four weeks", "six weeks", "eight weeks"], a: 1, ex: "\"you've finished the six weeks with your volunteers\"." },
         { q: "Why did the students change how participants were put into groups?", o: ["Too few people chose the book.", "Letting people choose made the groups unequal.", "Their tutor asked them to."], a: 1, ex: "Technikfans wählten alle die App, deshalb \"allocated them at random\"." },
         { q: "What was the main difference between the two groups?", o: ["their grammar scores", "their vocabulary scores", "the number who completed the study"], a: 2, ex: "Zwei Abbrecher mit App, sieben mit Buch." },
         { q: "What did some participants say about the daily reminders?", o: ["They made them focus on the streak rather than learning.", "They arrived at inconvenient times.", "They were easy to switch off."], a: 0, ex: "\"doing it just to keep the streak going, not to actually learn\"." }
@@ -156,7 +157,7 @@ IELTS_ADD('il3', [
     {
       k: "match",
       sub: "features",
-      instr: "What did participants say about each feature of the app? Choose SEVEN answers from the box and write the correct letter, A–H, next to each feature. You may use any letter more than once.",
+      instr: "What did participants say about each feature of the app? Choose SIX answers from the box and write the correct letter, A–H, next to each feature.",
       opts: [
         "A  popular but inaccurate",
         "B  enjoyable only at the beginning",
@@ -173,8 +174,7 @@ IELTS_ADD('il3', [
         { q: "grammar explanations", a: 2, ex: "\"They're very short\" – man verstand nicht, warum etwas richtig oder falsch war." },
         { q: "leaderboard", a: 3, ex: "\"Opinions were split ... It really depended on the person.\"" },
         { q: "offline mode", a: 4, ex: "\"Most people didn't even know it existed.\"" },
-        { q: "stories", a: 5, ex: "Erst in den Abschlussinterviews als \"the most useful part\" genannt." },
-        { q: "streak reminders", a: 3, ex: "Manche motiviert, andere genervt – je nach Person unterschiedlich." }
+        { q: "stories", a: 5, ex: "Erst in den Abschlussinterviews als \"the most useful part\" genannt." }
       ]
     }
   ]
@@ -211,7 +211,7 @@ IELTS_ADD('il4', [
         { q: "Scientists study the ___ between different gases.", acc: ["ratio"], ex: "\"particularly the ratio between different gases\"." },
         { q: "Local people may report dying ___.", acc: ["vegetation"], ex: "\"dying vegetation, which can be killed by volcanic gases\"." },
         { q: "They may also report springs that become ___.", acc: ["warmer"], ex: "\"springs that suddenly become warmer\"." },
-        { q: "If no eruption follows an evacuation, people may ___ the next warning.", acc: ["ignore"], ex: "\"the next warning may be ignored\"." },
+        { q: "If no eruption follows an evacuation, the next warning may be ___.", acc: ["ignored"], ex: "\"the next warning may be ignored\"." },
         { q: "Eruptions driven by ___ may give almost no warning.", acc: ["steam"], ex: "\"Eruptions driven by steam ... may give almost no signal\"." },
         { q: "Machine learning often lacks enough ___ to be trained properly.", acc: ["data"], ex: "\"there is often too little data to train the programs properly\"." }
       ]

@@ -135,7 +135,11 @@ IELTS_ADD('il3', [
     ["Maya", "airy", "Hugely. People under thirty got nearly all their ideas from social media. The over-sixties relied on printed guidebooks and newspaper travel pages, which the younger ones never mentioned."],
     ["Professor", "rounded", "And who did you talk to? Only students?"],
     ["Josh", "glassy", "At first, yes, which was a problem, because everyone was about twenty. So we went to a departure lounge at the regional airport and talked to families and retired couples as well. That gave us a much wider range of ages."],
-    ["Professor", "rounded", "Good. Now, you said you'd look at each source of information separately. What did you find?"],
+    ["Professor", "rounded", "Good. Have you thought about how you'll present the interviews?"],
+    ["Maya", "airy", "We were thinking of a short video for the presentation, using clips from the interviews."],
+    ["Professor", "rounded", "Be careful there. You'd need everyone's written permission to show their faces. Audio quotes would be simpler."],
+    ["Josh", "glassy", "OK, audio then. We'll check with the people we recorded."],
+    ["Professor", "rounded", "Now, you said you'd look at each source of information separately. What did you find?"],
     ["Maya", "airy", "Well, social media first. What came up again and again was that the photos make places look far better than they are. Empty beaches, perfect weather. Several people felt let down when they arrived."],
     ["Josh", "glassy", "With guidebooks it was different. Nobody used them to choose a destination any more, not even the older people really. They bought one after booking, to find out about transport and opening times and things like that."],
     ["Professor", "rounded", "So more for the practical side."],
@@ -148,10 +152,7 @@ IELTS_ADD('il3', [
     ["Maya", "airy", "And travel agents. Hardly anyone under fifty had used one. But the few people who had were the most satisfied with their trips of anyone we spoke to."],
     ["Professor", "rounded", "Interesting. That might be worth a sentence or two on its own. And television?"],
     ["Josh", "glassy", "TV travel programmes seemed to put places in people's minds, but years before they actually went. One woman went to Portugal because of a programme she'd seen as a teenager."],
-    ["Professor", "rounded", "So a long-term effect. Good. Now, the next step is to decide how you'll present this."],
-    ["Maya", "airy", "We were thinking of a short video for the presentation, using clips from the interviews."],
-    ["Professor", "rounded", "Be careful there. You'd need everyone's written permission to show their faces. Audio quotes would be simpler."],
-    ["Josh", "glassy", "OK, audio then. We'll check with the people we recorded."]
+    ["Professor", "rounded", "So a long-term effect. Good. That gives you plenty to work with."]
   ],
   groups: [
     {

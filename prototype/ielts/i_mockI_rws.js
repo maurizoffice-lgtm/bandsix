@@ -15,7 +15,7 @@ IELTS_ADD('irp', [
         { q: "The texture of a soil depends on the size of its mineral particles.", a: 0, ex: "Die Partikel unterschiedlicher Größe \"give a soil its basic texture\"." },
         { q: "Topsoil forms more quickly in tropical regions.", a: 2, ex: "Über tropische Regionen steht nichts." },
         { q: "Fungi receive sugars from plants in exchange for water and minerals.", a: 0, ex: "\"In return, the plant provides the fungi with sugars\"." },
-        { q: "Darwin believed earthworms were harmful to farming.", a: 2, ex: "Darwin berechnete, wie viel Erde sie bewegen; eine Bewertung für die Landwirtschaft wird ihm nicht zugeschrieben." },
+        { q: "Darwin studied earthworms for only a short period.", a: 1, ex: "Darwin \"spent decades studying earthworms\"." },
         { q: "Scientists agree on how much carbon soils could remove from the atmosphere.", a: 1, ex: "\"scientists disagree about how much difference this could make\"." }
       ]
     },
