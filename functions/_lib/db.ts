@@ -70,6 +70,8 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS ai_calls_user ON ai_calls(user_id, exam, bucket, created_at)`,
   ],
+  // 4: when the person confirmed being at least 18 (Prepvio is 18+)
+  [`ALTER TABLE users ADD COLUMN adult_confirmed_at INTEGER`],
 ];
 
 let ready: Promise<void> | null = null;

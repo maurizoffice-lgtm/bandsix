@@ -45,7 +45,7 @@ const lastLink = (re: RegExp) => {
 };
 
 async function signUp(email = 'anna@example.com', password = 'correct horse battery') {
-  await call(register, ctx('/api/auth/register', { body: { email, password } }));
+  await call(register, ctx('/api/auth/register', { body: { email, password, adult: true } }));
   const token = lastLink(/verify\?t=(\S+)/);
   const r = await call(verify, ctx('/api/auth/verify?t=' + encodeURIComponent(token)));
   return cookieOf(r);
@@ -76,10 +76,10 @@ describe('passwords', () => {
 
 describe('register, confirm, login', () => {
   it('needs a confirmed address before login works', async () => {
-    const r = await call(register, ctx('/api/auth/register', { body: { email: 'Anna@Example.com', password: 'correct horse battery' } }));
+    const r = await call(register, ctx('/api/auth/register', { body: { email: 'Anna@Example.com', password: 'correct horse battery', adult: true } }));
     expect(r.status).toBe(200);
     expect(mails[0].to).toBe('anna@example.com');
-    const l1 = await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'correct horse battery' } }));
+    const l1 = await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'correct horse battery', adult: true } }));
     expect(l1.status).toBe(403);
     expect(((await l1.json()) as any).code).toBe('unverified');
 
@@ -90,7 +90,7 @@ describe('register, confirm, login', () => {
     const again = await call(verify, ctx('/api/auth/verify?t=' + encodeURIComponent(token)));
     expect(again.headers.get('location')).toContain('link-ungueltig');
 
-    const l2 = await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'correct horse battery' } }));
+    const l2 = await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'correct horse battery', adult: true } }));
     expect(l2.status).toBe(200);
     const cookie = cookieOf(l2);
     expect(cookie).toMatch(/^__Host-pv_sess=/);
@@ -100,7 +100,7 @@ describe('register, confirm, login', () => {
   });
 
   it('rejects short passwords, wrong passwords and foreign origins', async () => {
-    expect((await call(register, ctx('/api/auth/register', { body: { email: 'a@b.de', password: 'short' } }))).status).toBe(400);
+    expect((await call(register, ctx('/api/auth/register', { body: { email: 'a@b.de', password: 'short', adult: true } }))).status).toBe(400);
     await signUp();
     expect((await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'wrong password!!' } }))).status).toBe(401);
     expect((await call(login, ctx('/api/auth/login', { body: { email: 'x@example.com', password: 'wrong password!!' } }))).status).toBe(401);
@@ -109,10 +109,10 @@ describe('register, confirm, login', () => {
 
   it('does not reveal taken addresses and does not overwrite a confirmed password', async () => {
     await signUp();
-    const r = await call(register, ctx('/api/auth/register', { body: { email: 'anna@example.com', password: 'attacker password' } }));
+    const r = await call(register, ctx('/api/auth/register', { body: { email: 'anna@example.com', password: 'attacker password', adult: true } }));
     expect(r.status).toBe(200);
     expect(mails[mails.length - 1].text).toContain('reset=');
-    expect((await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'attacker password' } }))).status).toBe(401);
+    expect((await call(login, ctx('/api/auth/login', { body: { email: 'anna@example.com', password: 'attacker password', adult: true } }))).status).toBe(401);
   });
 
   it('rate-limits login attempts per address', async () => {
@@ -173,13 +173,28 @@ describe('google sign-in', () => {
   });
 
   it('links to an existing account and drops a password nobody confirmed', async () => {
-    await call(register, ctx('/api/auth/register', { body: { email: 'bob@example.com', password: 'someone elses pw' } }));
+    await call(register, ctx('/api/auth/register', { body: { email: 'bob@example.com', password: 'someone elses pw', adult: true } }));
     const id = await userForGoogle(env, 'g-123', 'Bob@example.com');
     const u = env.DB.raw.prepare('SELECT * FROM users WHERE id = ?').get(id);
     expect(u.google_sub).toBe('g-123');
     expect(u.email_verified).toBe(1);
     expect(u.password_hash).toBeNull();
     expect(await userForGoogle(env, 'g-123', 'bob@example.com')).toBe(id);
+  });
+
+  it('creates a new Google account only after the 18+ confirmation', async () => {
+    expect(await userForGoogle(env, 'g-9', 'new@example.com')).toBeNull();
+    const id = await userForGoogle(env, 'g-9', 'new@example.com', true);
+    expect(env.DB.raw.prepare('SELECT adult_confirmed_at FROM users WHERE id = ?').get(id).adult_confirmed_at).toBeGreaterThan(0);
+  });
+});
+
+describe('18+ confirmation', () => {
+  it('refuses a registration without the box ticked', async () => {
+    const r = await call(register, ctx('/api/auth/register', { body: { email: 'kid@example.com', password: 'correct horse battery' } }));
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as any).code).toBe('adult_required');
+    expect(mails.length).toBe(0);
   });
 });
 

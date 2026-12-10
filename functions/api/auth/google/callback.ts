@@ -39,8 +39,8 @@ export function validClaims(c: IdClaims | null, clientId: string, t = now()): c 
   );
 }
 
-/** Finds or creates the account for a Google identity. */
-export async function userForGoogle(env: AppEnv, sub: string, rawEmail: string): Promise<string> {
+/** Finds or creates the account for a Google identity. A new account needs the 18+ confirmation (null = refused). */
+export async function userForGoogle(env: AppEnv, sub: string, rawEmail: string, adult = false): Promise<string | null> {
   const email = rawEmail.trim().toLowerCase();
   const bySub = await env.DB.prepare('SELECT id FROM users WHERE google_sub = ?').bind(sub).first<{ id: string }>();
   if (bySub) return bySub.id;
@@ -56,9 +56,10 @@ export async function userForGoogle(env: AppEnv, sub: string, rawEmail: string):
       .run();
     return byMail.id;
   }
+  if (!adult) return null;
   const id = newUserId();
-  await env.DB.prepare('INSERT INTO users (id, email, email_verified, google_sub, created_at) VALUES (?, ?, 1, ?, ?)')
-    .bind(id, email, sub, now())
+  await env.DB.prepare('INSERT INTO users (id, email, email_verified, google_sub, created_at, adult_confirmed_at) VALUES (?, ?, 1, ?, ?, ?)')
+    .bind(id, email, sub, now(), now())
     .run();
   return id;
 }
@@ -72,7 +73,7 @@ export const onRequestGet = handle(async ({ request, env }) => {
     return new Response(null, { status: 302, headers: h });
   };
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return back('google-aus');
-  const [state, verifier] = (readCookie(request, OAUTH_COOKIE) || '').split('.');
+  const [state, verifier, adult] = (readCookie(request, OAUTH_COOKIE) || '').split('.');
   const code = url.searchParams.get('code') || '';
   if (!state || !verifier || !code || !safeEqual(state, url.searchParams.get('state') || '')) return back('google-fehler');
 
@@ -92,6 +93,7 @@ export const onRequestGet = handle(async ({ request, env }) => {
   const tok = (await r.json()) as { id_token?: string };
   const claims = decodeIdToken(tok.id_token || '');
   if (!validClaims(claims, env.GOOGLE_CLIENT_ID)) return back('google-fehler');
-  const userId = await userForGoogle(env, claims.sub, claims.email);
+  const userId = await userForGoogle(env, claims.sub, claims.email, adult === '1');
+  if (!userId) return back('alter');
   return back('angemeldet', await createSession(env, userId, request));
 });
