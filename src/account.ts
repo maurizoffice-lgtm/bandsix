@@ -233,6 +233,7 @@ const ERR: Record<string, string> = {
   password_too_short: 'Das Passwort braucht mindestens 10 Zeichen.',
   password_too_long: 'Das Passwort ist zu lang.',
   bad_credentials: 'E-Mail oder Passwort stimmt nicht.',
+  adult_required: 'Bitte bestätige, dass du mindestens 18 Jahre alt bist.',
   rate_limited: 'Zu viele Versuche. Bitte warte ein paar Minuten.',
   link_invalid: 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.',
   not_configured: 'Konten sind gerade nicht verfügbar.',
@@ -298,9 +299,18 @@ function render(mode: Mode) {
     msg.hidden = true;
     try { await fn(); } catch { showErr(); } finally { if (btn) btn.disabled = false; }
   };
-  const google = () => {
+  // Prepvio is 18+: a new account (password or Google) needs this box ticked.
+  const adultBox = el('input', { type: 'checkbox', required: '' }) as HTMLInputElement;
+  const adultField = el('label', { class: 'acc-check' }, adultBox, el('span', {}, 'Ich bin mindestens 18 Jahre alt.'));
+  const google = (needsAdult = false) => {
     if (!googleEnabled) return el('span');
-    const a = el('a', { class: 'acc-google', href: '/api/auth/google/start' }, el('span', { class: 'acc-g', 'aria-hidden': 'true' }, 'G'), 'Mit Google anmelden');
+    const a = el('a', { class: 'acc-google', href: '/api/auth/google/start' }, el('span', { class: 'acc-g', 'aria-hidden': 'true' }, 'G'), needsAdult ? 'Mit Google registrieren' : 'Mit Google anmelden') as HTMLAnchorElement;
+    if (needsAdult) {
+      a.addEventListener('click', (e) => {
+        if (!adultBox.checked) { e.preventDefault(); showErr('adult_required'); return; }
+        a.href = '/api/auth/google/start?adult=1';
+      });
+    }
     return el('div', {}, a, el('div', { class: 'acc-or' }, el('span', {}, 'oder')));
   };
 
@@ -322,15 +332,16 @@ function render(mode: Mode) {
   } else if (mode === 'register') {
     title = 'Konto anlegen';
     const p = pw('new-password');
-    form.append(field('E-Mail', email), field('Passwort (mindestens 10 Zeichen)', p), msg, submit('Konto anlegen'));
+    form.append(field('E-Mail', email), field('Passwort (mindestens 10 Zeichen)', p), adultField, msg, submit('Konto anlegen'));
     form.addEventListener('submit', (e) => { e.preventDefault(); void busy(async () => {
       lastEmail = email.value.trim();
-      const { status, data } = await api('/api/auth/register', { email: lastEmail, password: p.value });
+      if (!adultBox.checked) { showErr('adult_required'); return; }
+      const { status, data } = await api('/api/auth/register', { email: lastEmail, password: p.value, adult: true });
       if (status === 200) { render('sent'); return; }
       showErr(data.code);
     }); });
-    body = [google(), form,
-      el('p', { class: 'small-note' }, 'Dein Fortschritt wird mit dem Konto gespeichert und ist auf deinen Geräten verfügbar (höchstens 2 gleichzeitig angemeldet).'),
+    body = [google(true), form,
+      el('p', { class: 'small-note' }, 'Prepvio ist ab 18 Jahren. Dein Fortschritt wird mit dem Konto gespeichert und ist auf deinen Geräten verfügbar (höchstens 2 gleichzeitig angemeldet).'),
       el('p', { class: 'acc-links' }, 'Schon ein Konto? ', link('Anmelden', 'login'))];
   } else if (mode === 'forgot') {
     title = 'Passwort vergessen';
@@ -500,6 +511,7 @@ const NOTICES: Record<string, string> = {
   'link-ungueltig': 'Der Link ist abgelaufen oder wurde schon benutzt.',
   'google-fehler': 'Die Anmeldung mit Google hat nicht geklappt. Bitte versuch es noch einmal.',
   'google-aus': 'Die Anmeldung mit Google ist noch nicht eingerichtet.',
+  alter: 'Neu bei Prepvio? Leg dein Konto unter „Neues Konto anlegen“ an und bestätige dort, dass du mindestens 18 bist.',
 };
 
 async function init(): Promise<void> {
