@@ -3,18 +3,18 @@
 POOL.cw.push(
  {id:"mcw10", mock:true, title:"Noise Pollution",
   text:"Noise pollution refers to unwanted sound that disturbs human or animal activity. Traffic, construction and air travel are its most common sources in modern cities. Prolonged exposure to loud environments has been linked to sleep disturbance, elevated blood pressure and reduced concentration in children. Wildlife is affected as well, since many birds must sing louder or at higher pitch to be heard above urban noise. Planners therefore use barriers, quieter road surfaces and zoning rules to limit the problem."},
- {id:"mcw11", mock:true, title:"Early Mapmaking",
-  text:"Cartography is the practice of representing the surface of the earth on a flat medium. Early maps were rarely drawn to scale, because their makers relied on travellers' reports rather than direct measurement. Accuracy improved considerably once navigators could determine latitude with instruments and, later, longitude with reliable clocks. Printing then allowed identical copies to circulate widely, which encouraged mapmakers to correct one another's errors. Modern satellite imagery has largely replaced these methods, although the underlying problem of flattening a sphere remains unchanged."},
+ {id:"mcw11", mock:true, title:"Monsoons",
+  text:"A monsoon is a seasonal reversal of the prevailing winds that brings a sharp change in rainfall. In summer, land heats up much faster than the neighbouring ocean, so warm air rises over the continent and moist air is drawn in from the sea. As this humid air climbs over hills and mountains, it cools and releases heavy rain. In winter the pattern turns around, and dry winds blow from the cooler land towards the water. Hundreds of millions of farmers depend on the timing of these rains, so a delay of even a few weeks can damage an entire harvest."},
  {id:"mcw12", mock:true, title:"Vaccination",
   text:"Vaccines train the immune system to recognise a pathogen without causing the disease itself. They typically contain a weakened or inactivated microbe, or a harmless fragment of one. When the body encounters the real organism later, it can respond quickly because specialised memory cells already exist. If a sufficiently large share of a population is immunised, the pathogen struggles to spread, which indirectly protects people who cannot be vaccinated for medical reasons. Public health authorities refer to this effect as herd immunity."}
 );
 POOL.daily.push(
- {id:"mdl13", mock:true, kind:"Notice", title:"Campus Parking: New Permit Rules",
-  text:"Starting February 3, the North Lot will be reserved for permit holders from 7 a.m. to 5 p.m. on weekdays. Semester permits cost $120 and can be purchased online, while day passes cost $6 and are sold only at the machines in the South Lot. Students who live within two kilometers of campus are not eligible for a semester permit unless they have a documented mobility need. Vehicles parked without a valid permit or pass will be fined $45, and repeat offenders may be towed. Evening and weekend parking remains free in all lots.",
+ {id:"mdl13", mock:true, kind:"Notice", title:"Residence Halls: New Recycling Rules",
+  text:"Starting next month, each kitchen in the residence halls will have four bins instead of two: paper, plastic and metal, glass, and food waste. Food waste bags are available free of charge at the front desk and must be emptied into the large brown containers behind each building, not into the kitchen bins. Cleaning staff will check the bins every Monday. If a bin contains the wrong type of waste, it will be left unemptied, and the residents of that kitchen will receive a reminder. After a second reminder, a cleaning fee of $20 will be shared among all residents of the kitchen.",
   qs:[
-   {q:"What can be inferred about parking in the North Lot at 8 p.m. on a Tuesday?", o:["A day pass is required","A semester permit is required","No payment or permit is needed","Vehicles will be towed"], a:2, ex:"Abends bleibt Parken in allen Lots kostenlos."},
-   {q:"Where can day passes be purchased?", o:["Online","At the machines in the South Lot","At the North Lot entrance","At the campus security office"], a:1, ex:"Tagestickets nur an den Automaten im South Lot."},
-   {q:"The word \"eligible\" is closest in meaning to", o:["qualified","willing","required","ready"], a:0, ex:"eligible = berechtigt."}
+   {q:"Where should residents put full food waste bags?", o:["In the kitchen bin for food waste","In the large brown containers behind the building","At the front desk","In the paper bin"], a:1, ex:"Volle Biomüllbeutel kommen in die braunen Container hinter dem Gebäude."},
+   {q:"What will happen the first time staff find the wrong waste in a bin?", o:["The residents will pay $20","The bin will not be emptied and residents will be reminded","The bin will be removed","Only the person responsible will be fined"], a:1, ex:"Beim ersten Mal: Tonne bleibt voll, Erinnerung an die Bewohner."},
+   {q:"What can be inferred about the cleaning fee?", o:["Only the person who made the mistake pays it","It is charged every Monday","Residents may pay it even if they personally sorted their waste correctly","It is charged after the first reminder"], a:2, ex:"Die Gebühr wird unter allen Bewohnern der Küche aufgeteilt."}
   ]},
  {id:"mdl14", mock:true, kind:"Email", title:"Subject: Internship credit approval",
   text:"Dear Ms. Okafor,\nThank you for submitting your internship report. Your supervisor has confirmed the 240 working hours, so you meet the requirement for six credits. Before I can register them, however, your host company needs to complete the evaluation form attached to this message, as the one you uploaded was missing a signature. Once I receive it, registration normally takes about five working days. If you need the credits for the spring enrollment period, which closes on March 14, I recommend forwarding the form to the company today.\nKind regards,\nDaniel Weiss, Internship Office",
@@ -61,7 +61,7 @@ POOL.bas.push(
  {id:"mbs32", mock:true, skill:"indirect", ctx:"What did the tour guide ask?", pre:"He asked us", ans:["whether","we","had","booked tickets"], post:".", extra:"had we"},
  {id:"mbs33", mock:true, skill:"passive", ctx:"Is the library open on Sundays?", pre:"No,", ans:["it","has been","closed","since March"], post:".", extra:"closing"},
  {id:"mbs34", mock:true, skill:"conditional", ctx:"Will you go hiking tomorrow?", pre:"", ans:["Only if","the weather","stays","dry"], post:".", extra:"will stay"},
- {id:"mbs35", mock:true, skill:"relative", ctx:"Which candidate got the job?", pre:"The one", ans:["whose","references","impressed","the committee"], post:".", extra:"which"},
+ {id:"mbs35", mock:true, skill:"comparison", ctx:"Is the new tram line faster than the bus?", pre:"", ans:["It takes","half as","long as","the bus does"], post:".", extra:"than"},
  {id:"mbs36", mock:true, skill:"inversion", ctx:"Do companies often grow this fast?", pre:"", ans:["Rarely","do","companies","grow this fast"], post:".", extra:"companies do"},
  {id:"mbs37", mock:true, skill:"verbpattern", ctx:"Did you call the dentist?", pre:"Yes, I", ans:["remembered","to","book","an appointment"], post:".", extra:"booking"},
  {id:"mbs38", mock:true, skill:"comparison", ctx:"Is the new campus bigger?", pre:"", ans:["It's","by far","the largest","in the region"], post:".", extra:"larger"},
@@ -69,9 +69,9 @@ POOL.bas.push(
  {id:"mbs40", mock:true, skill:"conditional", ctx:"Do you regret not studying abroad?", pre:"Yes,", ans:["I wish","I had","gone","to Sweden"], post:".", extra:"I would"}
 );
 POOL.email.push(
- {id:"mem4", mock:true, situation:"You reserved a quiet study room in the university library for exam week through the online booking system. When you arrived, another student was already using the room, and the librarian told you that the system had registered a double booking.",
-  task:"Write an email to the library service manager, Mr. Alvarez. In your email, do the following:",
-  bullets:["Describe what happened when you arrived.","Explain how the problem affected your exam preparation.","Suggest a specific solution."]}
+ {id:"mem4", mock:true, situation:"Two months ago, you took part in a research study run by the psychology department. You were told you would receive a payment of 40 euros within two weeks. You have not received the money, and an earlier message to the general department address was not answered.",
+  task:"Write an email to the study coordinator, Dr. Hale. In your email, do the following:",
+  bullets:["Explain which study you took part in and when.","Describe what you were promised and what has happened since.","Ask what you need to do to receive the payment."]}
 );
 POOL.disc.push(
  {id:"mds4", mock:true, course:"Political Science",
@@ -79,8 +79,8 @@ POOL.disc.push(
   posts:[{name:"Amara", text:"I support lowering it. People who vote at 16 are more likely to keep voting as adults, and decisions about schools and climate affect them directly, so they deserve a say."},{name:"Tobias", text:"I disagree. Many 16-year-olds still depend on their parents and have little experience with taxes or work. Better civic education in school would prepare them before they get the vote."}]}
 );
 POOL.repeat.push(
- {id:"mrp4", mock:true, scene:"Museum Visitor Information", desc:"You are training to work at a museum information desk. Listen to your supervisor and repeat what she says.", v:"rounded",
-  items:["Welcome to the City Museum.","Audio guides are available at the desk.","Please leave large bags in the cloakroom downstairs.","The ancient trade routes exhibition is on the second floor.","Photography is allowed in most galleries, but flash must not be used.","Guided tours in English start every hour and tickets are sold at the information counter.","If you would like to return your audio guide before closing time, please hand it to a member of staff at the exit."]}
+ {id:"mrp4", mock:true, scene:"Farmers Market Stall", desc:"You are helping out at a vegetable stall at a weekly farmers market. Listen to the stall owner and repeat what she says.", v:"airy",
+  items:["Good morning, what can I get you?","These tomatoes were picked yesterday.","We grow everything without chemical sprays.","Bags are free, but we prefer that you bring your own.","If you buy three bunches of herbs, the fourth one is free.","We are here every Saturday from eight until one, even when it rains.","If you would like a box of vegetables delivered every week, you can sign up on the list at the end of the table."]}
 );
 POOL.interview.push(
  {id:"miv4", mock:true, topic:"Media and information", v:"glassy", intro:"Welcome, and thank you for joining our study about how people use media every day.",

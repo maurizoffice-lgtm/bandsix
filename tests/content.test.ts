@@ -44,8 +44,8 @@ describe('content pool', () => {
 });
 
 describe('mock tests', () => {
-  it('has exactly mocks A to D (no test built from ETS material)', () => {
-    expect(MOCKS.map((m) => m.id)).toEqual(['A', 'B', 'C', 'D', 'E']);
+  it('has exactly mocks A to J (no test built from ETS material)', () => {
+    expect(MOCKS.map((m) => m.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
   });
   it('mock items are marked mock-only and never used twice', () => {
     const seen = new Set<string>();
@@ -57,7 +57,7 @@ describe('mock tests', () => {
         expect(POOL[t].find((x) => x.id === i)?.mock, key).toBe(true);
       }
   });
-  for (const id of ['A', 'B', 'C', 'D', 'E']) {
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
     it(`mock ${id} has full ETS length (R 50, L 47, W 12, S 11)`, () => {
       const m = MOCKS.find((x) => x.id === id);
       const count = (sec: string) =>

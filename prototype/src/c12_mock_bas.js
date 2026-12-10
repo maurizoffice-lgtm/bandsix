@@ -40,14 +40,14 @@ POOL.disc.push(
 POOL.repeat.push(
  {id:"mrp1", mock:true, scene:"Train Station Information", desc:"You are training to work at a train station information desk. Listen to your supervisor and repeat what she says.", v:"airy",
   items:["Welcome to Central Station.","Tickets can be bought at the machines.","The next train to the airport leaves from platform four.","Please keep your luggage with you at all times.","Passengers with bicycles should use the last carriage of the train.","Delays are displayed on the screens above the main entrance and on our app.","If your connection has been cancelled, our staff at the service center will help you find an alternative route."]},
- {id:"mrp2", mock:true, scene:"University Laboratory Safety Briefing", desc:"You are a new lab assistant. Listen to the lab manager and repeat what he says.", v:"glassy",
-  items:["Please wear your safety glasses.","Food and drinks are not allowed in the lab.","Wash your hands before leaving the room.","All chemicals must be labeled with their name and date.","Report any broken equipment to the lab manager immediately.","The emergency shower is located next to the door at the back of the room.","Students may only work in the lab when at least one supervisor is present in the building."]}
+ {id:"mrp2", mock:true, scene:"Car Rental Desk", desc:"You are working at a car rental desk at an airport. Listen to your supervisor and repeat what he says.", v:"glassy",
+  items:["Good afternoon, do you have a booking?","May I see your driving licence, please?","The car comes with a full tank of fuel.","Please return it with a full tank as well.","An additional driver can be added to the contract for a small daily fee.","If you notice any damage before you leave, please mark it on this form and take a photo.","Our shuttle bus will take you back to the terminal after you have returned the car in parking area three."]}
 );
 POOL.interview.push(
  {id:"miv1", mock:true, topic:"Learning and education", v:"buttery", intro:"Thanks for joining our interview about how people learn new skills.",
   qs:["What is a skill you have learned recently, and how did you learn it?","Do you think online courses can replace classroom teaching? Why or why not?","Some people believe that failure is an important part of learning. Do you agree? Explain.","If you could change one thing about how universities teach, what would it be and why?"]},
  {id:"miv2", mock:true, topic:"Cities and living", v:"airy", intro:"Hello, and thank you for taking part in our study about where people like to live.",
-  qs:["Do you prefer living in a city or in the countryside? Why?","What is one thing your hometown could do to become a better place to live?","Some people think everyone should use public transport instead of cars in cities. What is your opinion?","How do you think cities will change in the next thirty years?"]}
+  qs:["Do you prefer living in a city or in the countryside? Why?","What is one thing your hometown could do to become a better place to live?","Some people think that cities should spend more money on parks than on new shopping centers. What is your opinion?","How do you think cities will change in the next thirty years?"]}
 );
 /* shuffle answer positions of mock items */
 (function(){

@@ -179,23 +179,23 @@ IELTS_ADD('isp1', [
 
 IELTS_ADD('isp2', [
 {
-  id: "mB_isp2", mock: true, topic: "A skill learned from an older person",
-  card: "Describe a skill that an older person taught you.",
-  bullets: ["what the skill is", "who taught it to you", "how and where you learned it"],
-  last: "and explain how useful this skill has been for you.",
-  follow: ["Do you still use this skill today?"]
+  id: "mB_isp2", mock: true, topic: "A place to study or work",
+  card: "Describe a place where you like to study or work.",
+  bullets: ["where it is", "what it looks like", "how often you go there"],
+  last: "and explain why you find it a good place to study or work.",
+  follow: ["Do your friends like studying there too?"]
 }
 ]);
 
 IELTS_ADD('isp3', [
 {
-  id: "mB_isp3", mock: true, topic: "A skill learned from an older person",
+  id: "mB_isp3", mock: true, topic: "A place to study or work",
   qs: [
-    "What kinds of skills do older people usually pass on to younger generations?",
-    "Do you think young people today learn more from the internet than from older relatives? Why?",
-    "Are there traditional skills in your country that are in danger of disappearing? Should they be preserved?",
-    "How could companies make better use of the experience of their older employees?",
-    "In what ways can younger people teach older people useful skills?"
+    "What makes a workplace or study space pleasant to spend time in?",
+    "Do you think open-plan offices are a good idea? Why or why not?",
+    "Why do some people prefer to work in cafés rather than at home or in an office?",
+    "Is it better to study alone or with other people? Why?",
+    "How might schools and universities redesign their buildings in the future?"
   ]
 }
 ]);
