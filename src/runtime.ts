@@ -25,13 +25,13 @@ function bag(s: string): string[] {
 }
 /**
  * When the app knows what the speaker is expected to say (Listen and Repeat), it sets
- * window.bandsixDictHint. Among the recogniser's alternatives we keep the one closest to that
+ * window.prepvioDictHint. Among the recogniser's alternatives we keep the one closest to that
  * sentence, so an acoustically equal but differently written guess does not count against the
  * speaker. Without a hint the recogniser's own best guess is used.
  */
 function pickAlternative(r: any): string {
   const first = String(r?.[0]?.transcript || '').trim();
-  const hint = (window as any).bandsixDictHint as string | undefined;
+  const hint = (window as any).prepvioDictHint as string | undefined;
   if (!hint || !r || r.length < 2) return first;
   const ref = new Set(bag(hint));
   let best = first, bestScore = -Infinity;

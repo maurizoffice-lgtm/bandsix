@@ -418,7 +418,7 @@ function stopDict(){ try{ if (DICT && DICT.active()) DICT.stop().catch(()=>{}); 
 /* ================= TOP BAR ================= */
 function renderBar(){
   BAR.replaceChildren();
-  BAR.append(h('button',{class:'brand', onclick:()=>goHome(true), 'aria-label':'Zur Startseite'}, h('span',{class:'logo-mk','aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')), 'bandsix'));
+  BAR.append(h('button',{class:'brand', onclick:()=>goHome(true), 'aria-label':'Zur Startseite'}, h('span',{class:'logo-mk','aria-hidden':'true'}, h('i'),h('i'),h('i'),h('i'),h('i'),h('i')), 'prepvio'));
   if (VIEW==='run' && RUN){
     const s = RUN.secs[RUN.si];
     BAR.append(h('span',{class:'secchip sec-'+s.key}, SEC[s.key].name));

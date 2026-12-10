@@ -1,7 +1,7 @@
-# Bandsix
+# Prepvio
 
 Trainingsplattform für den akademischen Englischtest im Format ab 2026 (Bänder 1–6).
-Arbeitstitel „Bandsix“, der Name steht an einer Stelle in `index.html`, `src/main.ts` und `public/ext/app-ext.js`.
+Name seit 10.12.2026: „Prepvio“ (vorher Arbeitstitel „Bandsix“). Das GitHub-Repository heißt weiterhin `bandsix`, deshalb steht die Adresse der Testseite noch unter `/bandsix/`. Alte Speicherstände (`bandsix.*` im Browser) werden beim Start automatisch nach `prepvio.*` übernommen.
 
 ## Was drin ist
 
