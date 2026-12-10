@@ -25,7 +25,7 @@ describe('IELTS content', () => {
   it('keeps mock items out of training: every mock item is flagged and prefixed', () => {
     for (const items of Object.values(POOL)) for (const it of items) expect(!!it.mock, it.id).toBe(/^m[A-Z]_/.test(it.id));
   });
-  for (const L of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].filter((L) => (POOL.il1 || []).some((x) => x.id === `m${L}_il1`))) {
+  for (const L of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
     it(`mock ${L} has full length: listening 4x10, reading 3 passages with 40 questions, 2 writing tasks, 3 speaking parts`, () => {
       const m = (t: string) => (POOL[t] || []).filter((x) => x.id.startsWith(`m${L}_`));
       const lis = ['il1', 'il2', 'il3', 'il4'].map((t) => m(t));
