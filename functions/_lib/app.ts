@@ -10,6 +10,12 @@ export interface AppEnv {
   /** Google sign-in (Google Cloud Console -> OAuth client, type "Web application"). */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Voucher codes, see functions/api/voucher.ts. */
+  VOUCHERS?: string;
+  /** Anthropic API key for AI feedback (secret). Without it /api/ai answers not_configured. */
+  ANTHROPIC_API_KEY?: string;
+  /** Optional model override, default claude-sonnet-5-5. */
+  AI_MODEL?: string;
 }
 
 export interface Ctx<E = AppEnv> {

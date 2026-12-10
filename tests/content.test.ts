@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { LEGACY_FILES } from '../src/generated/legacy-files';
+import { allMocks } from './helpers/mocks';
 
-// Load the content files exactly as the browser does (classic scripts, shared global scope).
+// Load the content files exactly as the browser does (classic scripts, shared global scope),
+// with every mock test handed out by the server (as for someone who owns all of them).
 function loadContent() {
-  const ctx = vm.createContext({ console });
+  const ctx = vm.createContext({ console, window: { __PREPVIO_MOCKS: allMocks('toefl') } });
   const files = LEGACY_FILES.filter((f) => f !== 'p3_engine.js');
   for (const f of files) {
     vm.runInContext(readFileSync(`public/legacy/${f}`, 'utf8'), ctx, { filename: f });

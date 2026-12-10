@@ -1,58 +1,247 @@
-// AI proxy: the browser sends the prompt built by the trainer engine, the server
-// checks login, quota and size, calls Claude and returns the parsed JSON.
+// POST /api/ai  -> AI feedback (writing / speaking) and AI-written practice items.
+// The browser sends only structured data: which task, which item, the learner's answer. The server
+// looks the item up itself where it can, builds the prompt from the trainer's own templates, checks
+// login, pass and limits, calls Claude and returns the parsed JSON. It is not a general chatbot.
+//
+// Limits per account:
+// - feedback in training and generated items: the pass's AI allowance per period (Basis 15, Plus 40)
+// - feedback on mock test tasks: up to MOCK_CALLS per open mock test per period
+// - targeted weakness training needs the Plus pass
+// - at most BURST calls per hour and DAILY per day, whatever the pass
 import Anthropic from '@anthropic-ai/sdk';
-import { type Env, json, verifyUser, takeQuota } from '../_lib/env';
+import { type AppEnv, assertSameOrigin, handle, HttpError, json, now, readJson } from '../_lib/app';
+import { limit } from '../_lib/limits';
+import { type Entitlement, type Exam, loadEntitlements } from '../_lib/passes';
+import { requireAuth } from '../_lib/session';
+import { sPrompt, wPrompt } from '../_lib/ielts-prompts';
+import { GEN_TYPES, SKILL_KEYS, toeflExtra, toeflGenPrompt, toeflGradePrompt, W_CAT_KEYS } from '../_content/toefl-prompts';
+import aiItems from '../_content/ai-items.json';
+import toeflMocks from '../_content/toefl.json';
+import ieltsMocks from '../_content/ielts.json';
 
-const MAX_PROMPT_CHARS = 24_000;
-// Only the trainer's own prompt families are accepted, so the endpoint is not a general chatbot.
-const KINDS: Array<{ kind: 'grade' | 'generate'; prefix: string }> = [
-  { kind: 'grade', prefix: 'You are an experienced TOEFL iBT rater' },
-  { kind: 'grade', prefix: 'You are an experienced TOEFL iBT speaking rater' },
-  { kind: 'generate', prefix: 'You write original practice items for the 2026 TOEFL iBT' },
-];
+export const MOCK_CALLS = 8;
+const BURST = 30;
+const DAILY = 120;
+const MAX_BODY = 48_000;
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
-function parseJson(text: string): unknown {
-  const t = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
-  try { return JSON.parse(t); } catch { /* fall through */ }
-  const start = t.search(/[[{]/);
-  const end = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
-  if (start >= 0 && end > start) return JSON.parse(t.slice(start, end + 1));
-  throw new Error('no json');
-}
+type Item = Record<string, unknown>;
+type Content = { order: string[]; mocks: Record<string, Record<string, Item[]>> };
+const MOCKS: Record<Exam, Content> = { toefl: toeflMocks as Content, ielts: ieltsMocks as Content };
+const FIXED = aiItems as Record<Exam, Record<string, Record<string, Item>>>;
+const GRADE_TYPES: Record<Exam, Record<string, string>> = {
+  toefl: { email: 'email', disc: 'disc', interview: 'interview' },
+  ielts: { it1: 'w', it2: 'w', isp1: 's', isp2: 's', isp3: 's' },
+};
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  if (!env.ANTHROPIC_API_KEY) return json({ code: 'not_configured' }, 503);
-  const user = await verifyUser(request, env);
-  if (!user) return json({ code: 'unauthorized' }, 401);
-
-  const len = Number(request.headers.get('content-length') || 0);
-  if (len > MAX_PROMPT_CHARS * 4) return json({ code: 'too_large' }, 413);
-  let body: { prompt?: unknown };
-  try { body = await request.json(); } catch { return json({ code: 'bad_request' }, 400); }
-  const prompt = typeof body.prompt === 'string' ? body.prompt : '';
-  if (!prompt || prompt.length > MAX_PROMPT_CHARS) return json({ code: 'too_large' }, 413);
-  const match = KINDS.find((k) => prompt.startsWith(k.prefix));
-  if (!match) return json({ code: 'bad_request' }, 400);
-
-  if (!(await takeQuota(env, user.token, match.kind))) return json({ code: 'rate_limited' }, 429);
-
+// ---------- the model call (replaceable in tests) ----------
+export type ModelCall = (env: AppEnv, prompt: string) => Promise<string>;
+const realCall: ModelCall = async (env, prompt) => {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  const model = match.kind === 'grade' ? env.MODEL_GRADE || 'claude-sonnet-5-5' : env.MODEL_GENERATE || 'claude-sonnet-5-5';
   try {
     const msg = await client.beta.messages.create({
-      model,
+      model: env.AI_MODEL || DEFAULT_MODEL,
       max_tokens: 16000,
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       messages: [{ role: 'user', content: prompt }],
     });
-    if (msg.stop_reason === 'refusal') return json({ code: 'refused' }, 502);
-    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    return json({ result: parseJson(text) });
+    if (msg.stop_reason === 'refusal') throw new HttpError(502, 'refused');
+    return msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return json({ code: 'rate_limited' }, 429);
-    if (e instanceof Anthropic.APIError) return json({ code: 'upstream_error', status: e.status }, 502);
-    return json({ code: 'invalid_json' }, 502);
+    if (e instanceof HttpError) throw e;
+    if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, 'rate_limited');
+    if (e instanceof Anthropic.APIError) {
+      console.error('anthropic error', e.status, e.message);
+      throw new HttpError(502, 'upstream_error');
+    }
+    throw e;
   }
 };
+let callModel: ModelCall = realCall;
+/** Tests only: replace the model call. */
+export function setModelCall(fn: ModelCall | null) {
+  callModel = fn || realCall;
+}
+
+export function parseJson(text: string): unknown {
+  const t = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(t); } catch { /* fall through */ }
+  const start = t.search(/[[{]/);
+  const end = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
+  if (start >= 0 && end > start) {
+    try { return JSON.parse(t.slice(start, end + 1)); } catch { /* fall through */ }
+  }
+  throw new HttpError(502, 'invalid_json');
+}
+
+// ---------- input checks ----------
+const bad = (code = 'bad_request') => new HttpError(400, code);
+const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+function s(v: unknown, max: number): string {
+  if (v == null) return '';
+  if (!isStr(v, max)) throw new HttpError(413, 'too_large');
+  return v;
+}
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
+
+function cleanAnswer(exam: Exam, a: unknown) {
+  const o = (a && typeof a === 'object' ? a : {}) as Record<string, unknown>;
+  const tx = Array.isArray(o.tx) ? o.tx : [];
+  const fl = Array.isArray(o.fl) ? o.fl : [];
+  if (tx.length > 6 || fl.length > 6) throw bad();
+  return {
+    text: s(o.text, 8000),
+    tx: tx.map((x) => s(x, 3000)),
+    fl: fl.map((f) => {
+      if (!f || typeof f !== 'object') return null;
+      const x = f as Record<string, unknown>;
+      return exam === 'toefl'
+        ? { wpm: num(x.wpm), latency: num(x.latency), pauses: num(x.pauses) }
+        : { secs: num(x.secs), words: num(x.words) };
+    }),
+  };
+}
+
+/** A generated writing task the browser stored (only shape-checked, the learner owns it). */
+function cleanGenerated(type: string, x: unknown): Item {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  if (type === 'email') {
+    const bullets = Array.isArray(o.bullets) ? o.bullets : [];
+    if (!bullets.length || bullets.length > 3) throw bad('bad_item');
+    return { situation: s(o.situation, 1200), task: s(o.task, 400), bullets: bullets.map((b) => s(b, 400)) };
+  }
+  if (type === 'disc') {
+    const prof = (o.prof && typeof o.prof === 'object' ? o.prof : {}) as Record<string, unknown>;
+    const posts = Array.isArray(o.posts) ? o.posts : [];
+    if (posts.length !== 2) throw bad('bad_item');
+    return {
+      course: s(o.course, 120),
+      prof: { name: s(prof.name, 80), text: s(prof.text, 1200) },
+      posts: posts.map((p) => {
+        const q = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+        return { name: s(q.name, 80), text: s(q.text, 1000) };
+      }),
+    };
+  }
+  throw bad('bad_item');
+}
+
+/** Finds the item and decides which allowance the call uses. */
+function findItem(exam: Exam, type: string, id: string, ent: Entitlement, sent: unknown): { item: Item; bucket: 'train' | 'mock' } {
+  const fixed = FIXED[exam][type]?.[id];
+  if (fixed) return { item: fixed, bucket: 'train' };
+  const c = MOCKS[exam];
+  for (let i = 0; i < c.order.length; i++) {
+    const hit = (c.mocks[c.order[i]]?.[type] || []).find((x) => x.id === id);
+    if (!hit) continue;
+    if (i >= ent.mocks) throw new HttpError(403, 'mock_locked');
+    return { item: hit, bucket: 'mock' };
+  }
+  if (exam === 'toefl' && /^g[a-z]+[a-z0-9]+$/i.test(id) && sent) return { item: cleanGenerated(type, sent), bucket: 'train' };
+  throw new HttpError(404, 'unknown_item');
+}
+
+function cleanExtra(x: unknown, ent: Entitlement) {
+  if (x == null) return null;
+  if (typeof x !== 'object') throw bad();
+  const o = x as Record<string, unknown>;
+  if (o.mock === true) return { mock: true };
+  if (!ent.weakTraining) throw new HttpError(403, 'needs_plus');
+  if (typeof o.skill === 'string') {
+    if (!SKILL_KEYS.includes(o.skill)) throw bad();
+    const ex = Array.isArray(o.examples) ? o.examples.slice(0, 4) : [];
+    return {
+      skill: o.skill,
+      acc: Math.max(0, Math.min(1, num(o.acc))),
+      examples: ex.map((e) => {
+        const q = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
+        return { q: s(q.q, 400), your: s(q.your, 300), right: s(q.right, 300) };
+      }),
+    };
+  }
+  if (Array.isArray(o.cats)) {
+    const cats = o.cats.filter((c): c is string => typeof c === 'string' && W_CAT_KEYS.includes(c)).slice(0, 3);
+    if (!cats.length) throw bad();
+    return { cats };
+  }
+  throw bad();
+}
+
+// ---------- allowance ----------
+async function used(env: AppEnv, userId: string, exam: Exam, bucket: string, since: number): Promise<number> {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM ai_calls WHERE user_id = ? AND exam = ? AND bucket = ? AND created_at >= ?')
+    .bind(userId, exam, bucket, since)
+    .first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+async function take(env: AppEnv, userId: string, exam: Exam, bucket: 'train' | 'mock', ent: Entitlement, t: number): Promise<number> {
+  const max = bucket === 'train' ? ent.aiTrain : ent.mocks * MOCK_CALLS;
+  if ((await used(env, userId, exam, bucket, ent.since ?? t)) >= max) throw new HttpError(403, 'quota_exhausted');
+  const r = await env.DB.prepare('INSERT INTO ai_calls (user_id, exam, bucket, created_at) VALUES (?, ?, ?, ?) RETURNING id')
+    .bind(userId, exam, bucket, t)
+    .first<{ id: number }>();
+  return r!.id;
+}
+
+/** Remaining AI allowance, for the pass panel. */
+export async function aiAllowance(env: AppEnv, userId: string, exam: Exam, ent: Entitlement, t: number) {
+  if (!ent.active) return { train: 0, trainMax: 0 };
+  const u = await used(env, userId, exam, 'train', ent.since ?? t);
+  return { train: Math.max(0, ent.aiTrain - u), trainMax: ent.aiTrain };
+}
+
+// ---------- handler ----------
+export const onRequestPost = handle(async ({ request, env }) => {
+  assertSameOrigin(request);
+  if (!env.ANTHROPIC_API_KEY && callModel === realCall) throw new HttpError(503, 'not_configured');
+  const { user } = await requireAuth(env, request);
+  const body = await readJson(request, MAX_BODY);
+  const exam = body.exam;
+  if (exam !== 'toefl' && exam !== 'ielts') throw bad();
+  const t = now();
+  const ent = (await loadEntitlements(env.DB, user.id, t))[exam];
+  if (!ent.active) throw new HttpError(403, 'needs_pass');
+
+  let prompt: string;
+  let bucket: 'train' | 'mock';
+  const type = typeof body.type === 'string' ? body.type : '';
+  if (body.task === 'grade') {
+    const kind = GRADE_TYPES[exam][type];
+    if (!kind) throw bad();
+    const id = s(body.id, 80);
+    const found = findItem(exam, type, id, ent, body.item);
+    bucket = found.bucket;
+    const answer = cleanAnswer(exam, body.answer);
+    if (exam === 'toefl') {
+      const focus = (Array.isArray(body.focus) ? body.focus : []).filter((c): c is string => typeof c === 'string' && W_CAT_KEYS.includes(c)).slice(0, 5);
+      prompt = toeflGradePrompt(kind, found.item, answer, focus);
+    } else {
+      const u = { type, id };
+      prompt = kind === 'w' ? wPrompt(u, found.item, answer.text) : sPrompt(u, found.item, answer);
+    }
+  } else if (body.task === 'generate' && exam === 'toefl') {
+    if (!GEN_TYPES.includes(type)) throw bad();
+    const count = body.count == null ? null : Number(body.count);
+    if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= 8)) throw bad();
+    const extra = cleanExtra(body.extra, ent);
+    prompt = toeflGenPrompt(type, count, toeflExtra(extra), s(body.avoid, 800));
+    bucket = 'train';
+  } else {
+    throw bad();
+  }
+
+  await limit(env.DB, `ai:${user.id}`, BURST, 3_600_000);
+  await limit(env.DB, `aiday:${user.id}`, DAILY, 86_400_000);
+  const callId = await take(env, user.id, exam, bucket, ent, t);
+  try {
+    const result = parseJson(await callModel(env, prompt));
+    return json({ ok: true, result });
+  } catch (e) {
+    // A failed call does not count against the allowance.
+    await env.DB.prepare('DELETE FROM ai_calls WHERE id = ?').bind(callId).run();
+    throw e;
+  }
+});

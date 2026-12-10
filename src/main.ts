@@ -87,6 +87,8 @@ async function startApp(exam?: Exam) {
   window.claude = createRuntime();
   // Load the account's progress into this browser before the trainer reads it (give up after 4 s).
   await Promise.race([account.ready, new Promise((r) => setTimeout(r, 4000))]);
+  // Mock test items are not part of the site; the server sends the ones this person's pass opens.
+  await Promise.race([account.loadMocks(want).catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
   // Cache-bust with the build id so a new deploy is picked up immediately.
   const v = `?v=${__BUILD_ID__}`;
   const urls = want === 'ielts'

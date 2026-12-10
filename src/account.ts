@@ -12,6 +12,19 @@ export interface AccountUser {
   google: boolean;
 }
 
+export interface Pass {
+  active: boolean;
+  plan: 'basis' | 'plus' | null;
+  expiresAt: number | null;
+  mocks: number;
+  aiTrain: number;
+  /** AI feedback left in training this pass period. */
+  aiLeft?: number;
+  errorBook: boolean;
+  weakTraining: boolean;
+}
+type Exam = 'toefl' | 'ielts';
+
 type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'sent' | 'unverified' | 'account';
 
 const SYNC_PREFIXES = ['toefl.', 'ielts.'];
@@ -25,6 +38,7 @@ interface Meta {
 }
 
 let user: AccountUser | null = null;
+let passes: Partial<Record<Exam, Pass>> = {};
 let available = false;
 let googleEnabled = false;
 let applying = false;
@@ -178,9 +192,23 @@ function notify() {
   });
 }
 
+async function loadPasses() {
+  if (!user) { passes = {}; return; }
+  const { status, data } = await api<{ toefl: Pass; ielts: Pass }>('/api/entitlements');
+  if (status === 200) passes = { toefl: data.toefl, ielts: data.ielts };
+}
+
+/** Fetches the mock items the pass opens and leaves them for the content scripts (window.__PREPVIO_MOCKS). */
+async function loadMocks(exam: Exam): Promise<void> {
+  if (!user || !passes[exam]?.active) return;
+  const { status, data } = await api<{ items: Record<string, unknown[]> }>(`/api/mocks?exam=${exam}`);
+  if (status === 200) (window as any).__PREPVIO_MOCKS = data.items;
+}
+
 async function signedIn(u: AccountUser) {
   user = u;
   await adopt(u);
+  await loadPasses();
   notify();
   // The trainer reads storage when it starts; restart it so it shows the account's progress.
   if (inApp()) location.reload();
@@ -193,6 +221,7 @@ async function logout() {
   try { for (const k of syncedKeys()) localStorage.removeItem(k); } finally { applying = false; }
   writeMeta({ owner: null, since: 0, dirty: {} });
   user = null;
+  passes = {};
   notify();
   if (inApp()) location.reload();
 }
@@ -207,6 +236,10 @@ const ERR: Record<string, string> = {
   rate_limited: 'Zu viele Versuche. Bitte warte ein paar Minuten.',
   link_invalid: 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.',
   not_configured: 'Konten sind gerade nicht verfügbar.',
+  voucher_invalid: 'Diesen Gutscheincode gibt es nicht.',
+  voucher_used: 'Diesen Gutschein hast du schon eingelöst.',
+  voucher_exhausted: 'Dieser Gutschein ist schon vergeben.',
+  needs_pass: 'Dieser Gutschein gilt nur zusammen mit einem aktiven Pass.',
 };
 const errText = (code?: string) => (code && ERR[code]) || 'Das hat nicht geklappt. Bitte versuch es noch einmal.';
 
@@ -391,6 +424,63 @@ function confirmDelete(box: HTMLElement) {
     user.hasPassword ? pw : el('span'), go, msg));
 }
 
+/* ---------- pass panel (settings of each trainer) ---------- */
+
+const PLAN_NAME = { basis: 'Basis-Pass', plus: 'Plus-Pass' } as const;
+
+function passPanel(exam: Exam): HTMLElement {
+  const box = el('div', { class: 'panel acc-panel' });
+  let drawn = false;
+  const draw = () => {
+    if (drawn && !box.isConnected) { listeners.delete(draw); return; }
+    drawn = true;
+    box.replaceChildren();
+    const p = passes[exam];
+    const info = el('div', { class: 'acc-pass' });
+    if (!user) {
+      const b = el('button', { class: 'btn', type: 'button' }, 'Anmelden');
+      b.addEventListener('click', () => open('login'));
+      info.append(el('b', {}, 'Kein Pass'), el('p', { class: 'small muted' }, 'Pässe und Gutscheine gehören zu deinem Konto. Melde dich dafür an.'));
+      box.append(info, b);
+      return;
+    }
+    if (p && p.active && p.plan) {
+      const until = new Date(p.expiresAt || 0).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      info.append(el('b', {}, `${PLAN_NAME[p.plan]} aktiv bis ${until}`),
+        el('p', { class: 'small muted' }, `${p.mocks} ${p.mocks === 1 ? 'Probetest' : 'Probetests'} offen, Fehlerheft${p.weakTraining ? ', Schwächen-Training' : ''}.`),
+        el('p', { class: 'small muted' }, `KI-Feedback im Training: noch ${p.aiLeft ?? p.aiTrain} von ${p.aiTrain}. In den Probetests ist es immer dabei.`));
+    } else if (p && p.plan) {
+      info.append(el('b', {}, 'Dein Pass ist abgelaufen'), el('p', { class: 'small muted' }, 'Mit einer Verlängerung geht es mit allen Probetests weiter, die du schon hattest.'));
+    } else {
+      info.append(el('b', {}, 'Noch kein Pass'), el('p', { class: 'small muted' }, 'Das Training ist kostenlos. Probetests gibt es im Pass.'));
+    }
+    const code = el('input', { type: 'text', class: 'date-in', placeholder: 'Gutscheincode', 'aria-label': 'Gutscheincode', autocomplete: 'off', autocapitalize: 'characters', maxlength: '40' }) as HTMLInputElement;
+    const go = el('button', { class: 'btn primary', type: 'button' }, 'Einlösen') as HTMLButtonElement;
+    const msg = el('p', { class: 'small acc-msg' });
+    msg.hidden = true;
+    const redeem = async () => {
+      if (!code.value.trim()) return;
+      go.disabled = true; msg.hidden = true;
+      try {
+        const { status, data } = await api('/api/voucher', { code: code.value.trim() });
+        if (status === 200) {
+          toast('Gutschein eingelöst.');
+          await loadPasses();
+          if (inApp()) setTimeout(() => location.reload(), 700); else notify();
+          return;
+        }
+        msg.textContent = errText(data.code); msg.hidden = false;
+      } catch { msg.textContent = errText(); msg.hidden = false; } finally { go.disabled = false; }
+    };
+    go.addEventListener('click', () => void redeem());
+    code.addEventListener('keydown', (e) => { if (e.key === 'Enter') void redeem(); });
+    box.append(info, el('div', { class: 'row' }, code, go), msg);
+  };
+  listeners.add(draw);
+  draw();
+  return box;
+}
+
 /* ---------- toast ---------- */
 
 function toast(text: string) {
@@ -431,6 +521,7 @@ async function init(): Promise<void> {
       const m = readMeta();
       if (m.owner !== user.id) await adopt(user);
       else { await pull(); await push(); }
+      await loadPasses();
     }
   } catch { available = false; }
   notify();
@@ -456,6 +547,9 @@ export const account = {
   open,
   logout,
   panel,
+  passPanel,
+  pass: (exam: Exam): Pass | null => passes[exam] || null,
+  loadMocks,
   onChange(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); },
 };
 

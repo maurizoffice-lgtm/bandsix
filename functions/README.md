@@ -1,7 +1,11 @@
-# Server part (not active yet)
+# Server part (Cloudflare Pages Functions)
 
-These Cloudflare Pages Functions are prepared for the public phase and are **not used** on GitHub Pages.
+- `_middleware.ts`: locks the whole site until launch (coming-soon page, password, or open).
+- `api/auth/*`, `api/account/*`, `api/sync.ts`: accounts (email + password, Google), sessions, progress sync (D1).
+- `api/entitlements.ts`, `api/voucher.ts`, `api/mocks.ts`: passes, vouchers, mock tests only after the pass check.
+- `api/ai.ts`: AI feedback (Writing, Speaking) and AI-written practice items. The browser sends only
+  structured data; the server looks the item up, builds the prompt from the trainer's templates
+  (`_content/toefl-prompts.ts` is generated from the prototype engine at build time,
+  `_lib/ielts-prompts.ts`), checks login, pass and allowance, then calls Claude.
 
-- `api/ai.ts`: AI proxy for Writing/Interview grading and item generation (Anthropic API). Checks the Supabase login, a per-user quota (`supabase/schema.sql`) and input size. Only the trainer's own prompt families are accepted.
-
-To activate later: host on Cloudflare Pages, set the secrets `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, run `supabase/schema.sql`, add a login to the frontend and set `VITE_AI_ENDPOINT=/api/ai` at build time.
+Secrets (Cloudflare dashboard): `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VOUCHERS`, `SITE_PASSWORD`.

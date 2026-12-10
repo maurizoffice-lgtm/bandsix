@@ -45,6 +45,31 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS progress_updated ON progress(user_id, updated_at)`,
   ],
+  // 2: purchases (passes, add-ons, extensions) and voucher redemptions
+  [
+    `CREATE TABLE IF NOT EXISTS purchases (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      exam TEXT NOT NULL,
+      product TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      ref TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS purchases_user ON purchases(user_id, exam, created_at)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS purchases_ref ON purchases(source, ref) WHERE ref IS NOT NULL`,
+  ],
+  // 3: AI calls, counted per pass period (training) and per mock test
+  [
+    `CREATE TABLE IF NOT EXISTS ai_calls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      exam TEXT NOT NULL,
+      bucket TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS ai_calls_user ON ai_calls(user_id, exam, bucket, created_at)`,
+  ],
 ];
 
 let ready: Promise<void> | null = null;

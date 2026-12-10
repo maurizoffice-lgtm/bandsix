@@ -27,3 +27,5 @@
 .acc-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;background:var(--night);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);font-size:14px;max-width:calc(100% - 32px)}
 .acc-toast[hidden]{display:none}
 @media (max-width:640px){.lp-nav-act .lp-btn-ghost{padding:8px 12px}}
+.acc-pass{flex:1;min-width:220px}
+.acc-panel .row{gap:8px;flex-wrap:wrap}

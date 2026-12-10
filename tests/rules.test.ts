@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { LEGACY_FILES } from '../src/generated/legacy-files';
+import { allMocks } from './helpers/mocks';
 
 // Guards for the domain rules in CLAUDE.md section 5 and for the free-tier numbers on the landing page.
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ window: { __PREPVIO_MOCKS: allMocks('toefl') } });
 for (const f of LEGACY_FILES.filter((f) => f !== 'p3_engine.js')) {
   vm.runInContext(readFileSync(`public/legacy/${f}`, 'utf8'), ctx, { filename: f });
 }

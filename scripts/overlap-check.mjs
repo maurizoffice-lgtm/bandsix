@@ -13,8 +13,8 @@
 //
 // Usage: node scripts/overlap-check.mjs [--report docs/content-overlap.md]
 // Exit code 1 if any pair is above the limits. tests/overlap.test.ts runs the same check.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import vm from 'node:vm';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { loadToefl as loadToeflContent, loadIelts as loadIeltsContent } from './content-lib.mjs';
 
 export const LIMITS = { doc: 0.3, title: 0.5, line: 0.6 };
 
@@ -38,10 +38,7 @@ const content = (s) => tokens(s).filter((w) => w.length > 2 && !STOP.has(w)).map
 
 /* ---------- loading ---------- */
 export function loadToefl() {
-  const ctx = vm.createContext({ console });
-  const files = JSON.parse(readFileSync('src/generated/legacy-files.ts', 'utf8').match(/\[.*\]/)[0]).filter((f) => f !== 'p3_engine.js');
-  for (const f of files) vm.runInContext(readFileSync(`public/legacy/${f}`, 'utf8'), ctx, { filename: f });
-  const { POOL, MOCKS } = vm.runInContext('({POOL, MOCKS})', ctx);
+  const { POOL, MOCKS } = loadToeflContent();
   const mockOf = {};
   for (const m of MOCKS) for (const sec of ['reading', 'listening', 'writing', 'speaking'])
     for (const [t, ids] of Object.entries(m[sec])) for (const id of ids) mockOf[t + ':' + id] = m.id;
@@ -71,11 +68,7 @@ const BOILER = [/To what extent do you agree or disagree\??/gi, /Give reasons fo
 const unboil = (s) => BOILER.reduce((t, r) => t.replace(r, ' '), String(s || ''));
 
 export function loadIelts() {
-  const ctx = vm.createContext({ console });
-  vm.runInContext('var window = globalThis;', ctx);
-  const files = JSON.parse(readFileSync('src/generated/ielts-files.ts', 'utf8').match(/\[.*\]/)[0]);
-  for (const f of files) vm.runInContext(readFileSync(`public/ielts/${f}`, 'utf8'), ctx, { filename: f });
-  const POOL = vm.runInContext('window.IELTS_POOL', ctx);
+  const POOL = loadIeltsContent();
   const items = [];
   for (const [type, list] of Object.entries(POOL)) for (const it of list) {
     const m = /^m([A-Z])_/.exec(it.id);

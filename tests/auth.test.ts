@@ -12,6 +12,9 @@ import { onRequestGet as syncGet, onRequestPost as syncPost } from '../functions
 import { onRequestPost as del } from '../functions/api/account/delete';
 import { userForGoogle, validClaims } from '../functions/api/auth/google/callback';
 import { hashPassword, verifyPassword } from '../functions/_lib/crypto';
+import { onRequestPost as voucher } from '../functions/api/voucher';
+import { onRequestGet as mocks } from '../functions/api/mocks';
+import { onRequestGet as entitlements } from '../functions/api/entitlements';
 
 const ORIGIN = 'https://prepvio.de';
 let env: any;
@@ -205,5 +208,26 @@ describe('progress sync', () => {
     expect((await call(del, ctx('/api/account/delete', { cookie: c, body: { password: 'correct horse battery' } }))).status).toBe(200);
     expect(env.DB.raw.prepare('SELECT COUNT(*) n FROM progress').get().n).toBe(0);
     expect(env.DB.raw.prepare('SELECT COUNT(*) n FROM users').get().n).toBe(0);
+  });
+});
+
+describe('passes via voucher', () => {
+  it('opens the first 3 TOEFL mock tests for a basis voucher, once per person', async () => {
+    env.VOUCHERS = 'TEST-BASIS=toefl:basis:5';
+    const c = await signUp();
+    let m = (await (await call(mocks, ctx('/api/mocks?exam=toefl', { cookie: c }))).json()) as any;
+    expect(m.ids).toEqual([]);
+    expect((await call(voucher, ctx('/api/voucher', { cookie: c, body: { code: 'nope' } }))).status).toBe(400);
+    const r = await call(voucher, ctx('/api/voucher', { cookie: c, body: { code: 'test-basis' } }));
+    expect(r.status).toBe(200);
+    expect((await call(voucher, ctx('/api/voucher', { cookie: c, body: { code: 'TEST-BASIS' } }))).status).toBe(409);
+    m = (await (await call(mocks, ctx('/api/mocks?exam=toefl', { cookie: c }))).json()) as any;
+    expect(m.ids).toEqual(['A', 'B', 'C']);
+    expect(m.items.cw.length).toBeGreaterThan(0);
+    const ie = (await (await call(mocks, ctx('/api/mocks?exam=ielts', { cookie: c }))).json()) as any;
+    expect(ie.ids).toEqual([]);
+    const e = (await (await call(entitlements, ctx('/api/entitlements', { cookie: c }))).json()) as any;
+    expect(e.toefl).toMatchObject({ active: true, plan: 'basis', mocks: 3 });
+    expect(e.ielts.active).toBe(false);
   });
 });
