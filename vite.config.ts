@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 const BUILD_ID = Date.now().toString(36);
 
 export default defineConfig({
-  // GitHub Pages serves the site from /<repo-name>/; set BASE_PATH in the deploy workflow.
+  // Cloudflare Pages serves from the root; BASE_PATH only for hosting under a sub-path.
   base: process.env.BASE_PATH || '/',
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   build: { target: 'es2020' },
