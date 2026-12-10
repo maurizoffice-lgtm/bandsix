@@ -61,6 +61,17 @@ Ohne diese Schritte bleibt „Anmelden“ einfach unsichtbar, die Seite funktion
 
 So funktioniert das Konto: Anmelden mit E-Mail + Passwort (einmal Bestätigungslink) oder Google. Angemeldet bleibt man 60 Tage ab der letzten Nutzung, höchstens 2 Geräte gleichzeitig (ein drittes meldet das älteste ab). Der Fortschritt aus dem Browser wird beim ersten Anmelden ins Konto übernommen und danach automatisch gesichert. Konto löschen geht unter Einstellungen.
 
+## Pässe, Gutscheine und Probetests
+
+- Pässe gelten pro Test (TOEFL und IELTS getrennt): **Basis** 3 Probetests + Fehlerheft, **Plus** 6 Probetests + Schwächen-Training, **Probetest-Paket** +4 zu einem aktiven Pass, **Verlängerung** +30 Tage. Basis → Plus behält das Enddatum. Ein neuer Pass nach Ablauf behält die schon gekauften Probetests und gibt neue dazu. Regeln: `functions/_lib/passes.ts`.
+- **Probetests liegen nicht mehr auf der Website.** Der Build trennt sie ab (`functions/_content/`), der Server gibt sie nur nach Pass-Prüfung heraus (`/api/mocks`). Wichtig: Im Repository liegen sie noch unter `prototype/`. Deshalb das Repository auf **privat** stellen.
+- **Gutscheine** (für Tester, bis der Shop läuft): Cloudflare → prepvio → Settings → Variables and Secrets → Secret `VOUCHERS`, eine Zeile pro Code: `CODE=test:produkt:anzahl`, z. B.
+  ```
+  TESTER-TOEFL=toefl:plus:30
+  TESTER-IELTS=ielts:plus:30
+  ```
+  `anzahl` = wie viele Personen den Code einlösen dürfen (jede Person nur einmal). Eingelöst wird unter Einstellungen → „Pass und Gutschein“ (Konto nötig). Der alte Zugangscode `PREPVIO` gilt nicht mehr.
+
 ## Für Entwickler
 
 ```bash

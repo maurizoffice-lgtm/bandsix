@@ -35,7 +35,9 @@ function hash(s){ let x=2166136261; for (let i=0;i<s.length;i++){ x^=s.charCodeA
 function shuffledIdx(n, seed){ const a=[...Array(n).keys()]; let s=hash(seed)||1; for (let i=n-1;i>0;i--){ s=Math.imul(s^(s>>>15),2246822507)>>>0; const j=s%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 const words = s => String(s||'').trim().split(/\s+/).filter(Boolean).length;
 const fmtTime = s => { s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
-const unlocked = () => { try { return localStorage.getItem('prepvio.unlock')==='1'; } catch(e){ return false; } };
+/* What the IELTS pass opens comes from the account (server: functions/_lib/passes.ts). */
+const PASS = () => (window.prepvioAccount && window.prepvioAccount.pass && window.prepvioAccount.pass('ielts')) || {active:false, mocks:0};
+const unlocked = () => !!PASS().active;
 const fmtBand = b => b==null ? '–' : (Math.round(b*2)/2).toFixed(1).replace('.',',');
 
 /* ---------- structure ---------- */
@@ -332,9 +334,9 @@ function viewTests(){
       h('div',{class:'mock-body stack-s'},
         h('h3',null, m.name), h('p',{class:'small muted'}, 'Listening 40 Fragen · Reading 40 Fragen in 60 Min · Writing 2 Aufgaben in 60 Min · Speaking 3 Teile'),
         last ? h('span',{class:'pill good'}, 'Zuletzt: Band '+fmtBand(last.overall)) : null,
-        h('div',{class:'row'}, unlocked()
+        h('div',{class:'row'}, mockOpen(MOCKS.indexOf(m))
           ? [h('button',{class:'btn primary small', onclick:()=>startRun(examRun(m, SECS))}, 'Kompletter Test'), ...SECS.map(sk=>h('button',{class:'btn small', onclick:()=>startRun(examRun(m,[sk]))}, SEC[sk].name))]
-          : h('button',{class:'btn small primary', onclick:()=>{ TAB='more'; goHome(); toast('Probetests gibt es im Pass. Mit Zugangscode kannst du sie schon jetzt nutzen.'); }}, 'Freischalten'))));
+          : h('button',{class:'btn small primary', onclick:()=>{ TAB='more'; goHome(); toast(PASS().active ? 'Dieser Probetest ist nicht in deinem Pass.' : 'Probetests gibt es im Pass. Einen Gutscheincode löst du hier ein.'); }}, 'Freischalten'))));
   });
   return {top:[stageBanner({kicker:'Probetests', title:'Volle Länge, echte Zeit', sub:'Wie am Testtag: Listening (jede Aufnahme nur einmal), Reading 60 Minuten, Writing 60 Minuten, danach Speaking. Am Ende bekommst du eine Band-Schätzung von 0 bis 9 pro Teil und insgesamt.'})],
     bands:[{kids:[secHead('Deine Tests', MOCKS.length+' Probetests', 'Aufgaben aus den Probetests kommen im Training nie vor.'), h('div',{class:'mock-grid'}, cards)]},
@@ -399,12 +401,11 @@ function viewProgress(){
 function viewMore(){
   const rate = h('div',{class:'seg'}, [[.9,'0,9x'],[1,'1,0x'],[1.15,'1,15x']].map(([v,l])=>h('button',{class:'seg-btn'+(SETTINGS.rate===v?' on':''), onclick:()=>{ SETTINGS.rate=v; saveSettings(); goHome(); }}, l)));
   const acc = h('div',{class:'seg'}, [['mix','Gemischt (UK, AUS, US)'],['uk','Nur britisch'],['us','Nur amerikanisch']].map(([v,l])=>h('button',{class:'seg-btn'+(SETTINGS.accent===v?' on':''), onclick:()=>{ SETTINGS.accent=v; saveSettings(); goHome(); }}, l)));
-  const code = h('input',{class:'input', placeholder:'Zugangscode', 'aria-label':'Zugangscode'});
   return {top:[stageBanner({kicker:'Einstellungen', title:'Einstellungen', sub:'Audio, Zugang und deine Daten.'})], bands:[{kids:[
     h('div',{class:'panel stack-s'}, h('b',null,'Dein Test'), h('p',{class:'small muted'}, 'Du trainierst für IELTS Academic. Einen anderen Test wählst du auf der Startseite, Fortschritt und Pässe gelten pro Test.'), h('div',{class:'row'}, h('button',{class:'btn', onclick:()=>{ stopAudio(); window.dispatchEvent(new Event('prepvio:landing')); }}, '← Zur Startseite'))),
     ...(window.prepvioAccount && window.prepvioAccount.available() ? [window.prepvioAccount.panel()] : []),
     h('div',{class:'panel stack-s'}, h('b',null,'Sprechtempo beim Hören'), h('p',{class:'small muted'}, 'Im echten Test sprechen die Stimmen in normalem Tempo. 1,0x entspricht dem.'), rate, h('b',null,'Akzente'), acc, h('button',{class:'btn small', onclick:()=>sayOnce('Good morning, and welcome to the city library. My name is Clare, and I will be showing you around today.','airy')}, 'Stimme testen')),
-    h('div',{class:'panel stack-s'}, h('b',null,'Zugang'), unlocked() ? h('p',{class:'small'}, 'Freigeschaltet. Alle Probetests sind verfügbar.') : h('div',{class:'row'}, code, h('button',{class:'btn small primary', onclick:()=>{ if (['PREPVIO','BANDSIX'].indexOf(code.value.trim().toUpperCase())>-1){ try{ localStorage.setItem('prepvio.unlock','1'); }catch(e){} toast('Freigeschaltet'); goHome(); } else toast('Code stimmt nicht.'); }}, 'Freischalten'))),
+    ...(window.prepvioAccount && window.prepvioAccount.available() ? [window.prepvioAccount.passPanel('ielts')] : []),
     h('div',{class:'panel stack-s'}, h('b',null,'Daten'), h('p',{class:'small muted'}, window.prepvioAccount && window.prepvioAccount.user() ? 'Dein IELTS-Fortschritt ist in deinem Konto gesichert.' : 'Ohne Konto liegt dein IELTS-Fortschritt nur in diesem Browser.'), h('div',{class:'row'},
       h('button',{class:'btn small', onclick:()=>{ const data={}; for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k.startsWith('ielts.')) data[k]=localStorage.getItem(k); } const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})), download:'prepvio-ielts.json'}); a.click(); }}, 'Exportieren'),
       h('button',{class:'btn small ghost', onclick:e=>{ e.target.replaceWith(h('span',{class:'row small'}, 'Wirklich alles löschen?', h('button',{class:'btn small', onclick:()=>{ Object.keys(localStorage).filter(k=>k.startsWith('ielts.')).forEach(k=>localStorage.removeItem(k)); toast('Gelöscht'); goHome(); }}, 'Ja'))); }}, 'Fortschritt löschen'))),
@@ -434,12 +435,20 @@ function examRun(m, secs){
   const order = ['listening','reading','writing','speaking'].filter(s=>secs.includes(s));
   return {mode:'exam', mock:m.id, title:m.name, secs:order.map(s=>({key:s, units:m.units[s], time:SEC[s].time}))};
 }
-/* Mistake book needs a pass (Basis and up), weakness training a Plus pass and up.
-   Client-side gate only: real per-tier checks come with accounts. Mistakes are still collected for free. */
+/* Mock tests open in order (A, B, ...) up to the pass's number; their items come from the server.
+   Mistake book needs a pass (Basis and up), weakness training a Plus pass. Mistakes are still collected for free. */
+const mockOpen = i => { const p = PASS(); return !!p.active && i >= 0 && i < (p.mocks||0); };
+const runLoaded = run => run.secs.every(s=>s.units.every(u=>{ const it = byId(u.type,u.id); return it && !it.stub; }));
 function passGate(run){
-  if (unlocked() || !run) return true;
-  const msg = run.title==='Fehlerheft' ? 'Das Fehlerheft gibt es ab dem Basis-Pass. Deine Fehler werden schon jetzt gesammelt.'
-    : String(run.title||'').startsWith('Schwäche') ? 'Das Schwächen-Training gibt es ab dem Plus-Pass.' : null;
+  if (!run) return true;
+  if (run.mode==='exam'){
+    const i = MOCKS.findIndex(m=>m.id===run.mock);
+    if (!mockOpen(i)){ TAB='more'; goHome(); toast(i>=0 && PASS().active ? 'Dieser Probetest ist nicht in deinem Pass. Mit dem Probetest-Paket bekommst du weitere.' : 'Probetests gibt es im Pass.'); return false; }
+    if (!runLoaded(run)){ toast('Der Probetest wird geladen. Bitte lade die Seite einmal neu.'); return false; }
+    return true;
+  }
+  const msg = run.title==='Fehlerheft' && !unlocked() ? 'Das Fehlerheft gibt es ab dem Basis-Pass. Deine Fehler werden schon jetzt gesammelt.'
+    : String(run.title||'').startsWith('Schwäche') && !PASS().weakTraining ? 'Das Schwächen-Training gibt es ab dem Plus-Pass.' : null;
   if (!msg) return true;
   TAB='more'; goHome(); toast(msg); return false;
 }
@@ -799,7 +808,7 @@ const saved = store.get('run', null);
 goHome();
 if (saved && saved.secs && !saved.finished){
   const bar = h('div',{class:'resume panel row', style:'justify-content:space-between'}, h('span',null, h('b',null,'Weitermachen? '), saved.title+' ist noch offen.'),
-    h('span',{class:'row'}, h('button',{class:'btn small primary', onclick:()=>{ RUN=saved; RUN.deadline=null; VIEW='run'; render(); }}, 'Fortsetzen'), h('button',{class:'btn small ghost', onclick:()=>{ store.set('run',null); bar.remove(); }}, 'Verwerfen')));
+    h('span',{class:'row'}, h('button',{class:'btn small primary', onclick:()=>{ if (saved.mode==='exam' && !runLoaded(saved)){ toast('Dieser Probetest ist gerade nicht in deinem Pass.'); return; } RUN=saved; RUN.deadline=null; VIEW='run'; render(); }}, 'Fortsetzen'), h('button',{class:'btn small ghost', onclick:()=>{ store.set('run',null); bar.remove(); }}, 'Verwerfen')));
   const first = APP.querySelector('.band:nth-child(2) .band-in'); if (first) first.prepend(bar);
 }
 window.addEventListener('beforeunload', ()=>{ if (VIEW==='run') saveRun(); });

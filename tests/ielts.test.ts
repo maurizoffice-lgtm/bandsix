@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { IELTS_FILES } from '../src/generated/ielts-files';
+import { allMocks } from './helpers/mocks';
 
 // Load the IELTS content files exactly as the browser does.
 function loadPool() {
   const ctx = vm.createContext({ console });
   vm.runInContext('var window = globalThis;', ctx);
+  (ctx as any).__PREPVIO_MOCKS = allMocks('ielts');
   for (const f of IELTS_FILES) vm.runInContext(readFileSync(`public/ielts/${f}`, 'utf8'), ctx, { filename: f });
   return vm.runInContext('window.IELTS_POOL', ctx) as Record<string, any[]>;
 }

@@ -10,6 +10,8 @@ export interface AppEnv {
   /** Google sign-in (Google Cloud Console -> OAuth client, type "Web application"). */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Voucher codes, see functions/api/voucher.ts. */
+  VOUCHERS?: string;
 }
 
 export interface Ctx<E = AppEnv> {

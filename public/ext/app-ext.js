@@ -121,7 +121,7 @@
     return {mode:'train', title:'Gezieltes Training', trainType:null, secs, si:0, ui:0, resp:{}, started:Date.now(), id:'w'+Date.now()};
   }
   async function startTargeted(btn){
-    if (!unlocked()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
+    if (!weakOpen()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
     if (SAMPLE && !AI_OFF){
       btn.disabled = true; const old = btn.textContent; btn.textContent = 'Erzeuge passende Aufgaben …';
       try { startRun(await targetedSession()); return; } catch(e){ btn.disabled=false; btn.textContent=old; }
@@ -132,12 +132,11 @@
 
   /* ---------- plan: free sample tasks, paid mock tests and packs ----------
      Free: every training task we have, a few less in Listening and Writing. Mock tests are paid.
-     There is no payment yet: locked content shows the pass prices.
-     An access code under "Einstellungen" unlocks everything (vouchers, reviewers). This is a
-     client-side gate only; real enforcement needs accounts and a server (see functions/README.md). */
+     What is open comes from the account's pass (server: functions/_lib/passes.ts). Mock test items
+     are only delivered by the server after the pass check; a voucher code under "Einstellungen"
+     redeems a pass (testers, giveaways). */
   const IC_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const FREE_LIMIT = {lcr:24, lconv:8, lann:4, ltalk:4, bas:6, email:2, disc:2};
-  const ACCESS_CODES = ['PREPVIO', 'BANDSIX']; // BANDSIX = code of the former name, still accepted for existing testers
   /* Prices of the 30-day passes (one-off, no subscription). Keep in sync with the landing page; a test checks this. */
   const PRICES = {basis:'14,99 €', plus:'24,99 €', addon:'11,99 €', extend:'11,99 €'};
   /* Two 30-day passes per test plus an add-on pack for pass holders (max. 10 mocks per test).
@@ -153,7 +152,14 @@
     return p ? {name:p.name, pill:'ab '+p.name.replace('-Pass',''), where:'ab dem '+p.name}
              : {name:ADDON.name, pill:'Paket', where:'im '+ADDON.name}; };
   const nTasks = () => TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length,0);
-  function unlocked(){ try { return localStorage.getItem('prepvio.unlock')==='1'; } catch(e){ return false; } }
+  const ACC = () => window.prepvioAccount;
+  function PASS(){ const a = ACC(); return (a && a.pass && a.pass('toefl')) || {active:false, mocks:0}; }
+  /* any active pass: all training tasks, error book */
+  function unlocked(){ return !!PASS().active; }
+  /* mock i (MOCKS order) is open and its items arrived from the server */
+  function mockOpen(i){ const p = PASS(); return !!p.active && i < (p.mocks||0); }
+  function weakOpen(){ return !!PASS().weakTraining; }
+  function mockLoaded(run){ return run.secs.every(s=>s.units.every(u=>byId(u.type,u.id))); }
   function freeIds(t){
     const pool = trainPool(t); const lim = FREE_LIMIT[t];
     if (unlocked() || lim==null) return new Set(pool.map(x=>x.id));
@@ -190,7 +196,7 @@
           plan('Plus-Pass', PRICES.plus, 'Doppelt so viele Probetests, Training nach deinen Schwächen.', ['6 Probetests mit persönlichem Briefing', 'Alles aus dem Basis-Pass', 'KI-Feedback: dazu '+PLANS[1].aiTrain+' im Training', 'Schwächen-Training mit neuen KI-Aufgaben'], true),
           plan('Probetest-Paket', PRICES.addon, 'Zu einem aktiven Pass, gilt bis zu dessen Ende.', ['4 weitere Probetests, nie einen doppelt', 'Briefing und KI-Feedback wie im Pass', 'Mit Plus-Pass alle '+MAX_MOCKS+' Probetests'])),
         h('p',{class:'small muted', style:'margin-top:10px'}, 'Länger üben? Jeder Pass lässt sich für '+PRICES.extend+' um 30 Tage verlängern. Vom Basis- zum Plus-Pass zahlst du nur die Differenz.'),
-        h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Zugangscode? Gib ihn unter „Einstellungen“ ein, dann ist alles freigeschaltet.')));
+        h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Gutscheincode? Melde dich an und löse ihn unter „Einstellungen“ ein.')));
     document.body.append(m); document.addEventListener('keydown', escPaywall);
     const c = m.querySelector('.pw-close'); if (c) c.focus();
   }
@@ -198,16 +204,27 @@
   // Gate every run in one place: mock tests need a pack, training runs keep only free tasks.
   const origStartRun = startRun;
   startRun = function(run){
-    if (run && run.mode==='exam' && !unlocked()){ paywall('Probetests gibt es in den Pässen.'); return; }
+    if (run && run.mode==='exam'){
+      const i = MOCKS.findIndex(m=>m.id===run.mockId);
+      if (!mockOpen(i)){ paywall(i>=0 ? MOCKS[i].name+' gibt es '+planForMock(i).where+'.' : 'Probetests gibt es in den Pässen.'); return; }
+      if (!mockLoaded(run)){ toast('Der Probetest wird geladen. Bitte lade die Seite einmal neu.'); return; }
+    }
     /* mistake book from Basis, weakness training from Plus; mistakes are still collected for free */
     if (run && run.title==='Fehlerheft' && !unlocked()){ paywall('Das Fehlerheft gibt es ab dem Basis-Pass. Deine Fehler werden schon jetzt gesammelt.'); return; }
-    if (run && /^Gezieltes /.test(run.title||'') && !unlocked()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
+    if (run && /^Gezieltes /.test(run.title||'') && !weakOpen()){ paywall('Das Schwächen-Training gibt es ab dem Plus-Pass.'); return; }
     if (run && run.mode==='train' && !unlocked()){
       const secs = run.secs.map(s=>({...s, units:s.units.filter(u=>isFree(u.type,u.id))})).filter(s=>s.units.length);
       if (!secs.length){ paywall('Diese Aufgabe gehört zum Basis-Pass.'); return; }
       run = {...run, secs};
     }
     return origStartRun(run);
+  };
+  // A paused mock test can only go on while the pass still opens it.
+  const origResumeRun = resumeRun;
+  resumeRun = function(id){
+    const r = getRuns().find(x=>x.id===id) || getRuns()[0];
+    if (r && r.mode==='exam' && !mockLoaded(r)){ paywall('Dieser Probetest ist gerade nicht in deinem Pass.'); return; }
+    return origResumeRun(id);
   };
   const origBuildTrain = buildTrain;
   buildTrain = function(type, ids){ return origBuildTrain(type, ids || freePool(type).map(x=>x.id)); };
@@ -485,6 +502,7 @@
       h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es in den Pässen.')}, 'Pässe ansehen')));
     const hist = store.get('history', []);
     out.push(h('div',{class:'mock-grid'}, MOCKS.map((m,i)=>{
+      const open = mockOpen(i);
       const last = hist.slice().reverse().find(x=>x.title && (x.title===m.name || x.title.startsWith(m.name+' ·')));
       const kn = knownInMock(m);
       return h('article',{class:'mock'},
@@ -797,14 +815,7 @@
     out.push(sectionTitle(null, 'Audio und Mikrofon', 'Tempo der Hörtexte (Standard 1,15x wie unter Muttersprachlern), Stimmen und Spracherkennung.'));
     out.push(settingsPanel());
     if (!DICT) out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Spracherkennung gibt es in Chrome, Edge und Safari. In anderen Browsern sprichst du laut und tippst optional mit.'));
-    out.push(sectionTitle(null, 'Zugangscode', unlocked() ? 'Alles ist freigeschaltet: Probetests und alle Aufgaben.' : 'Mit einem Zugangscode schaltest du Probetests und alle Aufgaben frei.'));
-    if (unlocked()) out.push(h('div',{class:'panel row'}, h('span',{class:'pill good'}, 'Freigeschaltet'), h('span',{style:'flex:1'}), h('button',{class:'btn ghost', onclick:()=>{ try{ localStorage.removeItem('prepvio.unlock'); }catch(e){} renderHome(); }}, 'Gratis-Ansicht testen')));
-    else {
-      const ci = h('input',{type:'text', class:'date-in', placeholder:'Zugangscode', 'aria-label':'Zugangscode', autocomplete:'off', autocapitalize:'characters'});
-      const go = () => { if (ACCESS_CODES.indexOf(ci.value.trim().toUpperCase())>-1){ try{ localStorage.setItem('prepvio.unlock','1'); }catch(e){} toast('Alles freigeschaltet.'); renderHome(); } else toast('Dieser Code passt nicht.'); };
-      ci.addEventListener('keydown', e=>{ if (e.key==='Enter') go(); });
-      out.push(h('div',{class:'panel row'}, ci, h('button',{class:'btn primary', onclick:go}, 'Freischalten')));
-    }
+    if (ACC && ACC.available()){ out.push(sectionTitle(null, 'Pass und Gutschein', 'Was dein TOEFL-Pass enthält und bis wann er gilt.')); out.push(ACC.passPanel('toefl')); }
     out.push(sectionTitle(null, 'Daten sichern', ACC && ACC.user() ? 'Dein Fortschritt ist in deinem Konto gesichert. Zusätzlich kannst du ihn als Datei speichern.' : 'Ohne Konto liegt dein Fortschritt nur in diesem Browser. Sichere ihn als Datei, um ihn auf ein anderes Gerät mitzunehmen oder vor dem Löschen des Browserverlaufs zu schützen.'));
     const file = h('input',{type:'file', accept:'application/json,.json', hidden:true, onchange:e=>{ const f=e.target.files[0]; if (f) importData(f); }});
     let armed = false;
