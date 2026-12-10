@@ -16,6 +16,9 @@ export interface User {
   password_hash: string | null;
   google_sub: string | null;
   created_at: number;
+  last_login_at?: number | null;
+  name?: string | null;
+  news_opt_in?: number;
 }
 
 export function readCookie(req: Request, name: string): string | null {
@@ -95,5 +98,8 @@ export function publicUser(u: User) {
     verified: !!u.email_verified,
     hasPassword: !!u.password_hash,
     google: !!u.google_sub,
+    name: u.name || '',
+    news: !!u.news_opt_in,
+    createdAt: u.created_at,
   };
 }

@@ -31,7 +31,7 @@
   --sec-r:#3cd1c0; --sec-l:#a993ff; --sec-w:#ff9a5a; --sec-s:#ff79a8;
   --ring-track:#252948; color-scheme:dark}
 
-html{scroll-behavior:smooth}
+html:not(:has(body.in-app)){scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--f-body);font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body::before{display:none}
 h1,h2,h3,h4{font-family:var(--f-display);letter-spacing:-.025em;font-weight:700}
@@ -315,8 +315,8 @@ body.in-app .bar .row.small{color:#fff}
 .howto-body ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px}
 .howto-body li{position:relative;padding-left:18px;color:var(--ink)}
 .howto-body li::before{content:"";position:absolute;left:2px;top:.6em;width:7px;height:7px;border-radius:2px;background:linear-gradient(135deg,var(--accent),var(--hot))}
-.run-foot{position:sticky;bottom:0;z-index:4;margin:10px calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0;padding:14px max(16px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.5) blur(14px);-webkit-backdrop-filter:saturate(1.5) blur(14px);border-top:1px solid var(--line)}
-@media (min-width:861px){.run-foot{margin-inline:0;border:1px solid var(--line);border-radius:18px;bottom:16px;padding:12px 14px;box-shadow:var(--shadow-lg);background:color-mix(in srgb,var(--surface) 88%,transparent)}}
+.run-foot{position:sticky;bottom:0;z-index:4;margin:10px calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0;padding:14px max(16px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:saturate(1.5) blur(14px);-webkit-backdrop-filter:saturate(1.5) blur(14px);border-top:1px solid var(--line)}
+@media (min-width:861px){.run-foot{margin-inline:0;border:1px solid var(--line);border-radius:18px;bottom:16px;padding:12px 14px;box-shadow:var(--shadow-lg);background:color-mix(in srgb,var(--surface) 96%,transparent)}}
 body.in-run main{padding-bottom:40px}
 
 /* questions & options */

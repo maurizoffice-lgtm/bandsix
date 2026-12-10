@@ -1,7 +1,7 @@
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/sora';
 import '@fontsource-variable/jetbrains-mono';
-import './generated/prototype.css';
+import './prototype-layer.css';
 import './theme.css';
 import './landing.css';
 import { createRuntime } from './runtime';

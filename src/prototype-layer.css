@@ -1,0 +1,3 @@
+/* The prototype's styles sit in a lower cascade layer, so Prepvio's own styles always win,
+   whatever order the build puts the stylesheets in. */
+@import './generated/prototype.css' layer(proto);
