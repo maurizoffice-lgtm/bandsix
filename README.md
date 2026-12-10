@@ -1,7 +1,7 @@
 # Prepvio
 
 Trainingsplattform für den akademischen Englischtest im Format ab 2026 (Bänder 1–6).
-Name seit 10.12.2026: „Prepvio“ (vorher Arbeitstitel „Bandsix“). Das GitHub-Repository heißt seit 10.12.2026 ebenfalls `prepvio`, die Testseite auf GitHub Pages liegt unter `/prepvio/`; die eigentliche Adresse ist `prepvio.de`. Alte Speicherstände (`bandsix.*` im Browser) werden beim Start automatisch nach `prepvio.*` übernommen.
+Name seit 10.12.2026: „Prepvio“ (vorher Arbeitstitel „Bandsix“). Das GitHub-Repository heißt seit 10.12.2026 ebenfalls `prepvio`. Die Seite läuft auf Cloudflare Pages (`prepvio.pages.dev`, später `prepvio.de`); GitHub Pages wird nicht mehr genutzt. Alte Speicherstände (`bandsix.*` im Browser) werden beim Start automatisch nach `prepvio.*` übernommen.
 
 ## Was drin ist
 
@@ -15,13 +15,6 @@ Die Aufgaben und die Logik stammen unverändert aus dem Prototyp (`prototype/`).
 `scripts/import-prototype.mjs` sie nach `public/legacy/` und ändert nur ein paar Texte (Produktname).
 Neue Oberfläche: `index.html`, `src/theme.css`, `src/landing.css`, `public/ext/app-ext.js`.
 
-## Für Mauriz: veröffentlichen mit GitHub Pages (kostenlos)
-
-1. Auf github.com ein **neues Repository** anlegen, z. B. `prepvio` (öffentlich, denn GitHub Pages ist für private Repos nur mit Bezahlkonto möglich).
-2. Den Code hochladen (das übernimmt Claude, sobald GitHub verbunden ist).
-3. Im Repository: **Settings → Pages → Build and deployment → Source: „GitHub Actions“** auswählen.
-4. Nach etwa 2 Minuten ist die Seite unter `https://DEIN-NAME.github.io/prepvio/` erreichbar. Jede Änderung auf `main` wird automatisch neu veröffentlicht.
-
 ## Für Mauriz: Umzug auf Cloudflare Pages unter prepvio.de (kostenlos)
 
 Cloudflare baut die Seite direkt aus dem GitHub-Repository und liefert sie unter `prepvio.de` aus.
@@ -31,12 +24,49 @@ Cloudflare baut die Seite direkt aus dem GitHub-Repository und liefert sie unter
 3. Nach dem ersten Build: Projekt → **Custom domains** → `prepvio.de` hinzufügen (und `www.prepvio.de`). Die DNS-Einträge legt Cloudflare selbst an, weil die Domain schon dort liegt.
 4. Jede Änderung auf `main` wird danach automatisch veröffentlicht. Der Ordner `functions/` antwortet ohne Schlüssel nur mit „nicht konfiguriert“ und ist damit harmlos, bis die KI-Anbindung scharf geschaltet wird.
 
+## Für Mauriz: Seite bis zum Start sperren
+
+Bis zum Start ist die Seite gesperrt (`functions/_middleware.ts`). Ohne Einstellung sieht jeder nur „Bald geht es los“.
+Damit du und Tester trotzdem hineinkommen:
+
+1. Cloudflare → **Workers & Pages** → Projekt **prepvio** → **Settings** → **Variables and Secrets** → **Add**.
+2. Typ **Secret**, Name `SITE_PASSWORD`, Wert: ein langes Passwort deiner Wahl. Für **Production** und **Preview** speichern.
+3. **Deployments** → beim neuesten Eintrag **⋯ → Retry deployment** (Variablen wirken erst nach einem neuen Build).
+4. Beim Öffnen der Seite fragt der Browser nach Benutzername und Passwort: Benutzername egal, Passwort wie oben.
+
+Am Starttag: Variable `SITE_PUBLIC` = `true` anlegen und neu deployen. Dann ist die Seite für alle offen.
+
+## Für Mauriz: Konten einschalten (Datenbank, Mails, Google)
+
+Ohne diese Schritte bleibt „Anmelden“ einfach unsichtbar, die Seite funktioniert trotzdem.
+
+**1. Datenbank (D1) anlegen, Standort EU** (einmalig, kostenlos)
+1. Cloudflare → **Storage & databases** → **D1 SQL database** → **Create database**.
+2. Name `prepvio`. Bei **Location** → **Specify jurisdiction** → **European Union (EU)** wählen (lässt sich später nicht ändern). **Create**.
+3. Workers & Pages → Projekt **prepvio** → **Settings** → **Bindings** → **Add** → **D1 database**: Variable name `DB`, Datenbank `prepvio`. Für Production und Preview speichern.
+4. Neu deployen (Deployments → ⋯ → Retry deployment). Die Tabellen legt die Seite beim ersten Aufruf selbst an.
+
+**2. Mails über Resend** (Bestätigung, Passwort vergessen; 3.000 Mails/Monat gratis)
+1. resend.com → Konto mit `kontakt@prepvio.de` anlegen → **Domains** → **Add domain** → `prepvio.de`, Region **Ireland (eu-west-1)**.
+2. Resend zeigt DNS-Einträge (MX, TXT/SPF, DKIM). Am einfachsten **Sign in to Cloudflare** in Resend klicken, dann trägt Resend sie selbst ein. Sonst jeden Eintrag in Cloudflare → prepvio.de → **DNS** → **Add record** übernehmen. Die bestehende E-Mail-Weiterleitung bleibt unberührt (Resend nutzt die Subdomain `send.prepvio.de`).
+3. Resend → **API Keys** → **Create API key** (Permission „Sending access“, Domain prepvio.de) → Schlüssel kopieren.
+4. Cloudflare → Projekt prepvio → Settings → Variables and Secrets → **Add**: Typ Secret, Name `RESEND_API_KEY`, Wert = Schlüssel. Neu deployen.
+
+**3. „Mit Google anmelden“** (kostenlos)
+1. console.cloud.google.com → neues Projekt `Prepvio`.
+2. **APIs & Services** → **OAuth consent screen** → External → App-Name `Prepvio`, Support-Mail `kontakt@prepvio.de`, Domain `prepvio.de`. Scopes: nur `email` und `openid`. Veröffentlichen („Publish app“).
+3. **Credentials** → **Create credentials** → **OAuth client ID** → Typ **Web application**. Unter **Authorized redirect URIs** eintragen:
+   `https://prepvio.de/api/auth/google/callback` und `https://prepvio.pages.dev/api/auth/google/callback`
+4. Client-ID und Client-Secret als Secrets `GOOGLE_CLIENT_ID` und `GOOGLE_CLIENT_SECRET` in Cloudflare eintragen, neu deployen.
+
+So funktioniert das Konto: Anmelden mit E-Mail + Passwort (einmal Bestätigungslink) oder Google. Angemeldet bleibt man 60 Tage ab der letzten Nutzung, höchstens 2 Geräte gleichzeitig (ein drittes meldet das älteste ab). Der Fortschritt aus dem Browser wird beim ersten Anmelden ins Konto übernommen und danach automatisch gesichert. Konto löschen geht unter Einstellungen.
+
 ## Für Entwickler
 
 ```bash
 npm install
 npm run dev      # lokal unter http://localhost:5173
-npm test         # prüft Aufgabenpool und Probetest-Längen
+npm test         # prüft Aufgabenpool, Probetest-Längen, Konten (mit node:sqlite statt D1) und die Sperre
 npm run build    # baut nach dist/
 ```
 

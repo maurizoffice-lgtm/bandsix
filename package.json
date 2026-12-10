@@ -5,7 +5,7 @@
   "scripts": {
     "import-prototype": "node scripts/import-prototype.mjs",
     "dev": "vite",
-    "build": "node scripts/import-prototype.mjs && tsc --noEmit && vite build",
+    "build": "node scripts/import-prototype.mjs && tsc --noEmit && tsc -p functions && vite build",
     "pretest": "node scripts/import-prototype.mjs",
     "predev": "node scripts/import-prototype.mjs",
     "preview": "vite preview",
