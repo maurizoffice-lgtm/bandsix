@@ -74,6 +74,8 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE users ADD COLUMN adult_confirmed_at INTEGER`],
   // 5: tokens per AI call, to see what one grading really costs (no content is stored)
   [`ALTER TABLE ai_calls ADD COLUMN in_tokens INTEGER`, `ALTER TABLE ai_calls ADD COLUMN out_tokens INTEGER`],
+  // 6: account page: display name and consent to news mails (off by default)
+  [`ALTER TABLE users ADD COLUMN name TEXT`, `ALTER TABLE users ADD COLUMN news_opt_in INTEGER NOT NULL DEFAULT 0`],
 ];
 
 let ready: Promise<void> | null = null;

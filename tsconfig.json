@@ -20,7 +20,7 @@
     "tests"
   ],
   "exclude": [
-    "tests/auth.test.ts", "tests/ai.test.ts",
+    "tests/auth.test.ts", "tests/ai.test.ts", "tests/account.test.ts",
     "tests/helpers",
     "tests/lock.test.ts",
     "tests/passes.test.ts"

@@ -379,6 +379,8 @@ function render(mode: Mode) {
       el('p', { class: 'acc-links' }, link('Zurück zur Anmeldung', 'login'))];
   } else if (mode === 'account') {
     if (!user) { render('login'); return; }
+    location.href = '/konto';
+    return;
     title = 'Mein Konto';
     body = [panel()];
   } else {
@@ -410,13 +412,14 @@ function panel(): HTMLElement {
       box.append(el('div', {}, el('b', {}, 'Konto'), el('p', { class: 'small muted' }, 'Mit einem Konto ist dein Fortschritt gesichert und auf deinen Geräten verfügbar.')), b);
       return;
     }
+    const manage = el('a', { class: 'btn primary', href: '/konto' }, 'Konto verwalten');
     const out = el('button', { class: 'btn', type: 'button' }, 'Abmelden');
     out.addEventListener('click', () => void logout());
     const delBtn = el('button', { class: 'btn ghost danger', type: 'button' }, 'Konto löschen');
     delBtn.addEventListener('click', () => confirmDelete(box));
     box.append(
       el('div', {}, el('b', {}, 'Konto'), el('p', { class: 'small muted' }, `Angemeldet als ${user.email}${user.google ? ' (Google)' : ''}. Dein Fortschritt wird automatisch gesichert.`)),
-      el('div', { class: 'row' }, out, delBtn),
+      el('div', { class: 'row' }, manage, out, delBtn),
     );
   };
   listeners.add(draw);
@@ -528,6 +531,7 @@ const NOTICES: Record<string, string> = {
   'link-ungueltig': 'Der Link ist abgelaufen oder wurde schon benutzt.',
   'google-fehler': 'Die Anmeldung mit Google hat nicht geklappt. Bitte versuch es noch einmal.',
   'google-aus': 'Die Anmeldung mit Google ist noch nicht eingerichtet.',
+  geloescht: 'Dein Konto und alle Daten darin sind gelöscht.',
   alter: 'Neu bei Prepvio? Leg dein Konto unter „Neues Konto anlegen“ an und bestätige dort, dass du mindestens 18 bist.',
 };
 
@@ -563,7 +567,8 @@ async function init(): Promise<void> {
     const b = (e.target as HTMLElement).closest('[data-account]');
     if (!b) return;
     e.preventDefault();
-    open(user ? 'account' : 'login');
+    if (user) location.href = '/konto';
+    else open('login');
   });
 }
 
