@@ -299,9 +299,9 @@ function viewStart(){
     h('div',{class:'aurora','aria-hidden':'true'}, h('b'),h('b'),h('b')),
     h('div',{class:'dash-hero-main'},
       h('div',{class:'eyebrow'}, greet+' · IELTS Academic'),
-      h('h1',null,'Trainiere jeden Aufgabentyp. Kostenlos.'),
+      h('h1',null,'Lerne jeden Aufgabentyp kennen.'),
       h('p',{class:'lead'}, 'Reading, Listening, Writing und Speaking im Format des computerbasierten IELTS Academic. Mit Lösungen und Erklärungen auf Deutsch, Band-Schätzung von 0 bis 9.'),
-      h('div',{class:'row'}, h('button',{class:'btn primary lg', onclick:()=>setTab('training')}, 'Kostenlos üben'), h('button',{class:'btn glass lg', onclick:()=>setTab('tests')}, 'Probetests ansehen'))),
+      h('div',{class:'row'}, h('button',{class:'btn primary lg', onclick:()=>setTab('training')}, 'Jetzt üben'), h('button',{class:'btn glass lg', onclick:()=>setTab('tests')}, 'Probetests ansehen'))),
     h('div',{class:'dash-hero-side'},
       h('div',{class:'hero-band'}, h('div',{class:'eyebrow'}, 'Geschätztes Band'), h('div',{class:'big'}, ex? fmtBand(ex.overall) : '–'), h('div',{class:'small'}, ex? 'aus '+ex.name+' · Schätzung' : 'nach deinem ersten Probetest')),
       h('div',{class:'hero-band'}, h('div',{class:'eyebrow'}, 'Typische Anforderung'), h('div',{class:'small'}, 'Viele Master-Programme verlangen 6,5 insgesamt, oft mit mindestens 6,0 in jedem Teil. Manche wollen 7,0.'))))];
@@ -435,15 +435,15 @@ function examRun(m, secs){
   const order = ['listening','reading','writing','speaking'].filter(s=>secs.includes(s));
   return {mode:'exam', mock:m.id, title:m.name, secs:order.map(s=>({key:s, units:m.units[s], time:SEC[s].time}))};
 }
-/* Mock tests open in order (A, B, ...) up to the pass's number; their items come from the server.
+/* Open mock tests come from the server (pass and/or mock test pack, fixed order A, B, ...), as do their items.
    Mistake book needs a pass (Basis and up), weakness training a Plus pass. Mistakes are still collected for free. */
-const mockOpen = i => { const p = PASS(); return !!p.active && i >= 0 && i < (p.mocks||0); };
+const mockOpen = i => { const p = PASS(); return i >= 0 && (Array.isArray(p.open) ? p.open.includes(i) : !!p.active && i < (p.mocks||0)); };
 const runLoaded = run => run.secs.every(s=>s.units.every(u=>{ const it = byId(u.type,u.id); return it && !it.stub; }));
 function passGate(run){
   if (!run) return true;
   if (run.mode==='exam'){
     const i = MOCKS.findIndex(m=>m.id===run.mock);
-    if (!mockOpen(i)){ TAB='more'; goHome(); toast(i>=0 && PASS().active ? 'Dieser Probetest ist nicht in deinem Pass. Mit dem Probetest-Paket bekommst du weitere.' : 'Probetests gibt es im Pass.'); return false; }
+    if (!mockOpen(i)){ TAB='more'; goHome(); toast(i>=0 && PASS().mocks ? 'Dieser Probetest ist noch nicht freigeschaltet. Mit dem Probetest-Paket bekommst du 4 weitere.' : 'Probetests gibt es im Pass oder im Probetest-Paket.'); return false; }
     if (!runLoaded(run)){ toast('Der Probetest wird geladen. Bitte lade die Seite einmal neu.'); return false; }
     return true;
   }

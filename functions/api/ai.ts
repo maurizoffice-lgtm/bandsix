@@ -35,7 +35,8 @@ const GRADE_TYPES: Record<Exam, Record<string, string>> = {
 };
 
 // ---------- the model call (replaceable in tests) ----------
-export type ModelCall = (env: AppEnv, prompt: string) => Promise<string>;
+export type ModelResult = string | { text: string; inTokens?: number; outTokens?: number };
+export type ModelCall = (env: AppEnv, prompt: string) => Promise<ModelResult>;
 const realCall: ModelCall = async (env, prompt) => {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   try {
@@ -48,7 +49,11 @@ const realCall: ModelCall = async (env, prompt) => {
       messages: [{ role: 'user', content: prompt }],
     });
     if (msg.stop_reason === 'refusal') throw new HttpError(502, 'refused');
-    return msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    return {
+      text: msg.content.map((b) => (b.type === 'text' ? b.text : '')).join(''),
+      inTokens: msg.usage?.input_tokens,
+      outTokens: msg.usage?.output_tokens,
+    };
   } catch (e) {
     if (e instanceof HttpError) throw e;
     if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, 'rate_limited');
@@ -136,7 +141,7 @@ function findItem(exam: Exam, type: string, id: string, ent: Entitlement, sent: 
   for (let i = 0; i < c.order.length; i++) {
     const hit = (c.mocks[c.order[i]]?.[type] || []).find((x) => x.id === id);
     if (!hit) continue;
-    if (i >= ent.mocks) throw new HttpError(403, 'mock_locked');
+    if (!ent.open.includes(i)) throw new HttpError(403, 'mock_locked');
     return { item: hit, bucket: 'mock' };
   }
   if (exam === 'toefl' && /^g[a-z]+[a-z0-9]+$/i.test(id) && sent) return { item: cleanGenerated(type, sent), bucket: 'train' };
@@ -178,8 +183,10 @@ async function used(env: AppEnv, userId: string, exam: Exam, bucket: string, sin
 }
 
 async function take(env: AppEnv, userId: string, exam: Exam, bucket: 'train' | 'mock', ent: Entitlement, t: number): Promise<number> {
+  if (bucket === 'train' && !ent.active) throw new HttpError(403, 'needs_pass');
   const max = bucket === 'train' ? ent.aiTrain : ent.mocks * MOCK_CALLS;
-  if ((await used(env, userId, exam, bucket, ent.since ?? t)) >= max) throw new HttpError(403, 'quota_exhausted');
+  const from = (bucket === 'train' ? ent.since : ent.mockSince) ?? t;
+  if ((await used(env, userId, exam, bucket, from)) >= max) throw new HttpError(403, 'quota_exhausted');
   const r = await env.DB.prepare('INSERT INTO ai_calls (user_id, exam, bucket, created_at) VALUES (?, ?, ?, ?) RETURNING id')
     .bind(userId, exam, bucket, t)
     .first<{ id: number }>();
@@ -203,7 +210,8 @@ export const onRequestPost = handle(async ({ request, env }) => {
   if (exam !== 'toefl' && exam !== 'ielts') throw bad();
   const t = now();
   const ent = (await loadEntitlements(env.DB, user.id, t))[exam];
-  if (!ent.active) throw new HttpError(403, 'needs_pass');
+  // A pass, or a mock test pack on its own (AI feedback only in its mock tests).
+  if (!ent.active && !ent.mocks) throw new HttpError(403, 'needs_pass');
 
   let prompt: string;
   let bucket: 'train' | 'mock';
@@ -237,7 +245,13 @@ export const onRequestPost = handle(async ({ request, env }) => {
   await limit(env.DB, `aiday:${user.id}`, DAILY, 86_400_000);
   const callId = await take(env, user.id, exam, bucket, ent, t);
   try {
-    const result = parseJson(await callModel(env, prompt));
+    const out = await callModel(env, prompt);
+    const r = typeof out === 'string' ? { text: out } : out;
+    const result = parseJson(r.text);
+    if (r.inTokens != null || r.outTokens != null) {
+      await env.DB.prepare('UPDATE ai_calls SET in_tokens = ?, out_tokens = ? WHERE id = ?')
+        .bind(r.inTokens ?? null, r.outTokens ?? null, callId).run();
+    }
     return json({ ok: true, result });
   } catch (e) {
     // A failed call does not count against the allowance.

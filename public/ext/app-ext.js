@@ -136,7 +136,7 @@
      are only delivered by the server after the pass check; a voucher code under "Einstellungen"
      redeems a pass (testers, giveaways). */
   const IC_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-  const FREE_LIMIT = {lcr:24, lconv:8, lann:4, ltalk:4, bas:6, email:2, disc:2};
+  const FREE_LIMIT = {cw:8, daily:8, acad:4, lcr:20, lconv:6, lann:3, ltalk:3, bas:6, email:2, disc:2, repeat:8, interview:8};
   /* Prices of the 30-day passes (one-off, no subscription). Keep in sync with the landing page; a test checks this. */
   const PRICES = {basis:'14,99 €', plus:'24,99 €', addon:'11,99 €', extend:'11,99 €'};
   /* Two 30-day passes per test plus an add-on pack for pass holders (max. 10 mocks per test).
@@ -148,7 +148,10 @@
   const ADDON = {id:'addon', name:'Probetest-Paket', price:PRICES.addon, mocks:4};
   const MAX_MOCKS = 10;
   /* which purchase opens mock i: lock pill text and paywall sentence */
-  const planForMock = i => { const p = PLANS.find(x=>i < x.mocks);
+  const planForMock = i => { const own = PASS().owned||0;
+    /* who already owns tests gets the next ones from the pack (never a test twice) */
+    if (own > 0 && i >= own && i < own + ADDON.mocks) return {name:ADDON.name, pill:'Paket', where:'im '+ADDON.name};
+    const p = PLANS.find(x=>i < x.mocks);
     return p ? {name:p.name, pill:'ab '+p.name.replace('-Pass',''), where:'ab dem '+p.name}
              : {name:ADDON.name, pill:'Paket', where:'im '+ADDON.name}; };
   const nTasks = () => TYPE_ORDER.reduce((a,t)=>a+trainPool(t).length,0);
@@ -157,7 +160,7 @@
   /* any active pass: all training tasks, error book */
   function unlocked(){ return !!PASS().active; }
   /* mock i (MOCKS order) is open and its items arrived from the server */
-  function mockOpen(i){ const p = PASS(); return !!p.active && i < (p.mocks||0); }
+  function mockOpen(i){ const p = PASS(); return i>=0 && (Array.isArray(p.open) ? p.open.includes(i) : !!p.active && i < (p.mocks||0)); }
   function weakOpen(){ return !!PASS().weakTraining; }
   function mockLoaded(run){ return run.secs.every(s=>s.units.every(u=>byId(u.type,u.id))); }
   function freeIds(t){
@@ -179,10 +182,10 @@
   function escPaywall(e){ if (e.key==='Escape') closePaywall(); }
   function paywall(reason){
     closePaywall();
-    const plan = (name, price, desc, feats, featured) => h('article',{class:'plan'+(featured?' featured':'')},
+    const plan = (name, price, desc, feats, featured, term) => h('article',{class:'plan'+(featured?' featured':'')},
       featured ? h('span',{class:'plan-flag'}, 'Beliebt') : null,
       h('h3',null,name), h('p',{class:'small muted'}, desc),
-      h('div',{class:'plan-price'}, h('b',null,price), h('small',null,'30 Tage, einmalig, kein Abo')),
+      h('div',{class:'plan-price'}, h('b',null,price), h('small',null, term || '30 Tage, einmalig, kein Abo')),
       h('ul',null, feats.map(f=>h('li',null,f))),
       h('button',{class:'btn'+(featured?' primary':''), disabled:true}, 'Bald verfügbar'));
     const m = h('div',{id:'paywall', class:'paywall', role:'dialog', 'aria-modal':'true', 'aria-labelledby':'pw-title', onclick:e=>{ if (e.target.id==='paywall') closePaywall(); }},
@@ -190,11 +193,11 @@
         h('button',{class:'pw-close', 'aria-label':'Schließen', onclick:closePaywall}, '×'),
         h('div',{class:'eyebrow'}, 'Mehr üben'),
         h('h2',{id:'pw-title'}, reason || 'Diese Aufgabe gehört zum Basis-Pass.'),
-        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Ein Pass gilt 30 Tage und endet von selbst, kein Abo. Nach jedem Probetest bekommst du dein persönliches Briefing: Band je Teil, deine teuersten Fragetypen und KI-Feedback zu Writing und Speaking. Die Pässe sind bald erhältlich.'),
+        h('p',{class:'muted'}, 'Die Gratis-Aufgaben bleiben dauerhaft frei. Ein Pass gilt 30 Tage und endet von selbst, kein Abo. Nach jedem Probetest bekommst du dein persönliches Briefing: Band je Teil, deine teuersten Fragetypen und eine KI-Bewertung zu Writing und Speaking. Die Pässe sind bald erhältlich.'),
         h('div',{class:'plans'},
-          plan('Basis-Pass', PRICES.basis, 'Niveau messen und gezielt nacharbeiten.', ['3 Probetests mit persönlichem Briefing', 'KI-Feedback zu Writing und Speaking in den Probetests, dazu '+PLANS[0].aiTrain+' im Training', 'Alle '+nTasks()+' Übungsaufgaben', 'Fehlerheft zum Wiederholen']),
-          plan('Plus-Pass', PRICES.plus, 'Doppelt so viele Probetests, Training nach deinen Schwächen.', ['6 Probetests mit persönlichem Briefing', 'Alles aus dem Basis-Pass', 'KI-Feedback: dazu '+PLANS[1].aiTrain+' im Training', 'Schwächen-Training mit neuen KI-Aufgaben'], true),
-          plan('Probetest-Paket', PRICES.addon, 'Zu einem aktiven Pass, gilt bis zu dessen Ende.', ['4 weitere Probetests, nie einen doppelt', 'Briefing und KI-Feedback wie im Pass', 'Mit Plus-Pass alle '+MAX_MOCKS+' Probetests'])),
+          plan('Basis-Pass', PRICES.basis, 'Niveau messen und gezielt nacharbeiten.', ['3 Probetests mit persönlichem Briefing', 'KI-Bewertung für Writing und Speaking: in den Probetests inklusive, dazu '+PLANS[0].aiTrain+' für Übungsaufgaben', 'Alle '+nTasks()+' Übungsaufgaben', 'Fehlerheft zum Wiederholen']),
+          plan('Plus-Pass', PRICES.plus, 'Doppelt so viele Probetests, Training nach deinen Schwächen.', ['6 Probetests mit persönlichem Briefing', 'Alles aus dem Basis-Pass', PLANS[1].aiTrain+' statt '+PLANS[0].aiTrain+' KI-Bewertungen für Übungsaufgaben', 'Schwächen-Training mit neuen KI-Aufgaben'], true),
+          plan('Probetest-Paket', PRICES.addon, 'Auch ohne Pass, gilt 30 Tage ab Kauf.', ['4 Probetests, die du noch nicht hast', 'Briefing und KI-Bewertung in jedem dieser Tests', 'Mit Plus-Pass und Paket alle '+MAX_MOCKS+' Probetests'], false, '30 Tage ab Kauf, einmalig')),
         h('p',{class:'small muted', style:'margin-top:10px'}, 'Länger üben? Jeder Pass lässt sich für '+PRICES.extend+' um 30 Tage verlängern. Vom Basis- zum Plus-Pass zahlst du nur die Differenz.'),
         h('p',{class:'small muted', style:'margin-top:14px'}, 'Du hast einen Gutscheincode? Melde dich an und löse ihn unter „Einstellungen“ ein.')));
     document.body.append(m); document.addEventListener('keydown', escPaywall);
@@ -206,7 +209,7 @@
   startRun = function(run){
     if (run && run.mode==='exam'){
       const i = MOCKS.findIndex(m=>m.id===run.mockId);
-      if (!mockOpen(i)){ paywall(i>=0 ? MOCKS[i].name+' gibt es '+planForMock(i).where+'.' : 'Probetests gibt es in den Pässen.'); return; }
+      if (!mockOpen(i)){ paywall(i>=0 ? MOCKS[i].name+' gibt es '+planForMock(i).where+'.' : 'Probetests gibt es im Pass oder im Probetest-Paket.'); return; }
       if (!mockLoaded(run)){ toast('Der Probetest wird geladen. Bitte lade die Seite einmal neu.'); return; }
     }
     /* mistake book from Basis, weakness training from Plus; mistakes are still collected for free */
@@ -351,7 +354,7 @@
   /* ---------- views ---------- */
   function resumeBar(){
     const rs = getRuns().slice(0,6); if (!rs.length) return null;
-    return h('div',null, rs.map(saved=>{
+    return h('div',{class:'resume-list'}, rs.map(saved=>{
       const s0 = saved.secs[Math.min(saved.si, saved.secs.length-1)];
       return h('div',{class:'resume'},
         h('div',{class:'resume-ic', svg:IC.play}),
@@ -385,12 +388,12 @@
       h('div',{class:'aurora', 'aria-hidden':'true'}, h('b'),h('b'),h('b')),
       h('div',{class:'dash-hero-main'},
         h('div',{class:'eyebrow'}, greeting()),
-        h('h1',null, ex ? 'Weiter Richtung Band 6.' : unlocked() ? 'Bereit für deinen ersten Probetest?' : 'Trainiere jeden Aufgabentyp. Kostenlos.'),
-        h('p',{class:'lead'}, ex ? `Dein letzter Probetest: ${ex.title}. Trainiere jetzt gezielt die Aufgabentypen, die dich am meisten kosten.` : unlocked() ? 'Ein kompletter Probetest zeigt dir in 85 Minuten, wo du stehst. Danach trainierst du gezielt deine Schwächen.' : `${freeTotals().free} Gratis-Aufgaben aus allen vier Teilen, mit Lösung und Erklärung auf Deutsch. Wenn du bereit bist, misst du dich in einem Probetest in voller Länge.`),
+        h('h1',null, ex ? 'Weiter Richtung Zielband.' : unlocked() ? 'Bereit für deinen ersten Probetest?' : 'Lerne jeden Aufgabentyp kennen.'),
+        h('p',{class:'lead'}, ex ? `Dein letzter Probetest: ${ex.title}. Trainiere jetzt gezielt die Aufgabentypen, die dich am meisten kosten.` : unlocked() ? 'Ein kompletter Probetest zeigt dir in 85 Minuten, wo du stehst. Danach trainierst du gezielt deine Schwächen.' : `${freeTotals().free} Gratis-Aufgaben aus allen vier Teilen, jede mit Lösung und Erklärung auf Deutsch. Wenn du bereit bist, misst du dich in einem Probetest in voller Länge.`),
         h('div',{class:'row'},
           unlocked()
             ? h('button',{class:'btn primary lg', onclick:()=>{ const m = MOCKS.find(m=>!store.get('history',[]).some(x=>x.title && (x.title===m.name || x.title.startsWith(m.name+' ·')))) || MOCKS[0]; startRun(buildMock(m)); }}, ex ? 'Nächsten Probetest starten' : 'Probetest starten')
-            : h('button',{class:'btn primary lg', onclick:()=>setTab('training')}, 'Kostenlos üben'),
+            : h('button',{class:'btn primary lg', onclick:()=>setTab('training')}, 'Jetzt üben'),
           unlocked()
             ? h('button',{class:'btn glass lg', onclick:()=>setTab('training')}, 'Zum Training')
             : h('button',{class:'btn glass lg', onclick:()=>setTab('tests')}, 'Probetests ansehen'))),
@@ -496,10 +499,9 @@
 
   function viewTests(){
     const out = [sectionTitle('Probetests', 'Unter echten Bedingungen', 'Reading 50 Fragen · Listening 47 · Writing 12 · Speaking 11. Timer nach offiziellen Vorgaben, Audio nur einmal, Auswertung am Ende. Diese Aufgaben kommen im Training nicht vor.')];
-    const open = unlocked();
-    if (!open) out.push(h('div',{class:'offer'},
-      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests mit persönlichem Briefing, ab '+PRICES.basis+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer. Danach zeigt dir dein Briefing das Band je Teil, deine teuersten Fragetypen und KI-Feedback zu Writing und Speaking. Das Training bleibt kostenlos. Die Pässe sind bald erhältlich.')),
-      h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es in den Pässen.')}, 'Pässe ansehen')));
+    if (!PASS().mocks) out.push(h('div',{class:'offer'},
+      h('div',null, h('div',{class:'eyebrow'}, 'Pässe'), h('h3',null,'Probetests mit persönlichem Briefing, ab '+PRICES.addon+'.'), h('p',{class:'muted'}, 'Ein Probetest misst dich in voller Länge, mit Timer. Danach zeigt dir dein Briefing das Band je Teil, deine teuersten Fragetypen und eine KI-Bewertung zu Writing und Speaking. Probetests gibt es im Pass oder einzeln im Probetest-Paket. Die Pässe sind bald erhältlich.')),
+      h('button',{class:'btn primary', onclick:()=>paywall('Probetests gibt es im Pass oder im Probetest-Paket.')}, 'Angebote ansehen')));
     const hist = store.get('history', []);
     out.push(h('div',{class:'mock-grid'}, MOCKS.map((m,i)=>{
       const open = mockOpen(i);
@@ -809,7 +811,7 @@
   }
 
   function viewMore(){
-    const out = [sectionTitle('Einstellungen', 'Alles, was du umstellen kannst', 'Tempo, Stimmen, Mikrofon, Zugang und deine Daten. Gilt für diesen Browser.')];
+    const out = [sectionTitle('Einstellungen', 'Alles, was du umstellen kannst', 'Tempo, Stimmen, Mikrofon, Konto, Pass und deine Daten.')];
     const ACC = window.prepvioAccount;
     if (ACC && ACC.available()){ out.push(sectionTitle(null, 'Konto', 'Mit Konto ist dein Fortschritt gesichert und auf deinen Geräten verfügbar.')); out.push(ACC.panel()); }
     out.push(sectionTitle(null, 'Audio und Mikrofon', 'Tempo der Hörtexte (Standard 1,15x wie unter Muttersprachlern), Stimmen und Spracherkennung.'));
@@ -836,9 +838,9 @@
       h('span',{class:'offer-price'}, price));
     out.push(h('div',{class:'stack-s'},
       row('Gratis', '0 €', FT.free+' Übungsaufgaben aus allen vier Teilen, mit Lösung und Erklärung auf Deutsch.', !unlocked()),
-      row('Basis-Pass', PRICES.basis, '3 Probetests mit persönlichem Briefing, KI-Feedback zu Writing und Speaking (in den Probetests, dazu '+PLANS[0].aiTrain+' im Training), alle '+FT.all+' Übungsaufgaben und das Fehlerheft.'),
-      row('Plus-Pass', PRICES.plus, '6 Probetests, alles aus dem Basis-Pass, '+PLANS[1].aiTrain+' KI-Feedbacks im Training und Schwächen-Training mit neuen KI-Aufgaben.'),
-      row('Probetest-Paket', PRICES.addon, '4 weitere Probetests zu einem aktiven Pass, nie einen doppelt. Mit Plus-Pass alle '+MAX_MOCKS+'.'),
+      row('Basis-Pass', PRICES.basis, '3 Probetests mit persönlichem Briefing, alle '+FT.all+' Übungsaufgaben und das Fehlerheft. KI-Bewertung für Writing und Speaking: in den Probetests inklusive, dazu '+PLANS[0].aiTrain+' für Übungsaufgaben.'),
+      row('Plus-Pass', PRICES.plus, '6 Probetests, alles aus dem Basis-Pass, '+PLANS[1].aiTrain+' statt '+PLANS[0].aiTrain+' KI-Bewertungen für Übungsaufgaben und das Schwächen-Training mit neuen KI-Aufgaben.'),
+      row('Probetest-Paket', PRICES.addon, '4 Probetests, die du noch nicht hast, mit Briefing und KI-Bewertung. Auch ohne Pass, gilt 30 Tage ab Kauf.'),
       row('Verlängerung', PRICES.extend, 'Jeder Pass um weitere 30 Tage. Vom Basis- zum Plus-Pass zahlst du nur die Differenz.')));
     out.push(h('p',{class:'small muted', style:'margin-top:8px'}, 'Für IELTS Academic gibt es ein eigenes Training mit eigenen Pässen zu denselben Preisen. Du wählst es auf der ', h('button',{class:'link-btn', onclick:()=>window.dispatchEvent(new Event('prepvio:landing'))}, 'Startseite'), '.'));
     return out;

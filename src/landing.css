@@ -175,3 +175,6 @@ body:not(.in-app) .site-foot .logo-mk i{background:#a99dff}body:not(.in-app) .si
 .bs-fix span{color:#3fe0a6}
 .mc-ic.warn{background:rgba(255,184,77,.2);color:#ffc46b;font-size:20px}
 @media (max-width:900px){.lp-steps,.brief-grid{grid-template-columns:1fr}}
+/* the nav call to action stays on one line on phones */
+.lp-nav-act .lp-btn{white-space:nowrap}
+@media (max-width:420px){.lp-nav-act{gap:6px}.lp-nav-act .lp-btn{padding:8px 11px;font-size:13px}}

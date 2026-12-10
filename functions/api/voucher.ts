@@ -4,7 +4,7 @@
 import { assertSameOrigin, handle, HttpError, json, now, readJson, str } from '../_lib/app';
 import { sha256 } from '../_lib/crypto';
 import { limit } from '../_lib/limits';
-import { EXAMS, type Exam, loadEntitlements, type Product, PRODUCTS } from '../_lib/passes';
+import { EXAMS, type Exam, loadEntitlements, MAX_MOCKS, type Product, PRODUCTS } from '../_lib/passes';
 import { requireAuth } from '../_lib/session';
 
 interface Voucher { exam: Exam; product: Product; max: number }
@@ -36,7 +36,7 @@ export const onRequestPost = handle(async ({ request, env }) => {
   const t = now();
   if (v.product === 'addon') {
     const ent = (await loadEntitlements(env.DB, user.id, t))[v.exam];
-    if (!ent.active) throw new HttpError(409, 'needs_pass');
+    if (ent.owned >= MAX_MOCKS) throw new HttpError(409, 'all_mocks_owned');
   }
   await env.DB.prepare('INSERT INTO purchases (id, user_id, exam, product, created_at, source, ref) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(crypto.randomUUID(), user.id, v.exam, v.product, t, 'voucher', `${ref}:${user.id}`)
