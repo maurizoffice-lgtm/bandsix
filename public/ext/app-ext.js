@@ -562,9 +562,9 @@
       bands:[['Band 5–5,5 (C1)','Du verstehst lange, komplexe Texte, auch Meinungen, die nur angedeutet werden.'],['Band 6 (C2)','Du verstehst ein breites Spektrum langer, komplexer Texte, auch feine Stilunterschiede und unausgesprochene Bedeutung.']]},
     listening: {how:'Adaptiv in zwei Blöcken wie Reading. Jede Aufnahme läuft nur einmal. Aus deinen Punkten wird ein Band von 1 bis 6 in halben Schritten.',
       bands:[['Band 5–5,5 (C1)','Du erkennst Haltung, Stimmung und Absicht an Hinweisen und folgst den meisten Vorlesungen und Diskussionen mühelos.'],['Band 6 (C2)','Du ziehst passende Schlüsse, auch wenn etwas nicht ausdrücklich gesagt wird.']]},
-    writing: {how:'E-Mail und Diskussion werden einzeln nach dem offiziellen Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
+    writing: {how:'E-Mail und Diskussion werden einzeln laut ETS nach einem Raster mit 0 bis 5 bewertet. Build a Sentence verlangt einen grammatisch richtigen, passenden Antwortsatz. Daraus wird ein Band von 1 bis 6.',
       bands:[['Band 5 (C1)','Du nutzt ein breites Spektrum komplexer Satzstrukturen passend und flexibel und kannst auch starken Widerspruch diplomatisch ausdrücken.'],['Band 6 (C2)','Du beherrschst einen breiten Wortschatz sicher, auch idiomatische Wendungen.']]},
-    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird einzeln nach dem offiziellen Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
+    speaking: {how:'Jeder nachgesprochene Satz und jede Interviewantwort wird einzeln laut ETS nach einem Raster mit 0 bis 5 bewertet. Daraus wird ein Band von 1 bis 6.',
       bands:[['Band 5 (C1)','Du sprichst flüssig und spontan, fast mühelos.'],['Band 6 (C2)','Du sprichst auch länger natürlich, mühelos und ohne Stocken.']]}
   };
   const ETS_TYPE = {
@@ -580,13 +580,13 @@
   function etsSecPanel(sk){
     const E = ETS_SEC[sk];
     return h('div',{class:'ets-crit'},
-      h('div',{class:'ets-head'}, h('span',{class:'ets-badge'},'Offiziell von ETS'), h('b',null,'So wird '+SEC[sk].name+' bewertet')),
+      h('div',{class:'ets-head'}, h('span',{class:'ets-badge'},'Laut ETS'), h('b',null,'So wird '+SEC[sk].name+' bewertet')),
       h('p',null, E.how),
       h('div',{class:'ets-bands'}, E.bands.map(([b,t])=>h('div',{class:'ets-band'}, h('small',null,b), h('span',null,t)))));
   }
   function etsTypeBlock(t){
     const C = ETS_TYPE[t]; if (!C) return null;
-    return h('details',{class:'ets-type'}, h('summary',null,'ETS-Raster: so bekommst du 5 von 5'),
+    return h('details',{class:'ets-type'}, h('summary',null,'Kriterien laut ETS: so bekommst du 5 von 5'),
       h('ul',null, C.five.map(x=>h('li',null,x))),
       h('p',{class:'small muted'}, h('b',null,'4 von 5: '), C.four));
   }
@@ -682,7 +682,7 @@
       h('div',{class:'tcard-txt'},
         h('div',null, h('b',null,'So läuft es'), h('p',null, T.de)),
         h('div',null, h('b',null,'Das trainierst du'), h('p',null, TRAINS[t]||'')),
-        ETS_POINTS[t] ? h('div',{class:'tcard-ets'}, h('b',null,'Offizielle Bewertung (ETS)'), h('p',null, ETS_POINTS[t])) : null),
+        ETS_POINTS[t] ? h('div',{class:'tcard-ets'}, h('b',null,'So bewertet ETS'), h('p',null, ETS_POINTS[t])) : null),
       etsTypeBlock(t),
       PHRASES[t] ? h('details',{class:'ets-type pk-menu'}, h('summary',null,'Formulierungshilfe und Tipps'), phraseKit(t, true)) : null,
       h('div',{class:'tcard-foot'},
