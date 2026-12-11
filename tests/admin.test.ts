@@ -6,6 +6,10 @@ import { onRequestGet as verify } from '../functions/api/auth/verify';
 import { onRequestPost as voucher } from '../functions/api/voucher';
 import { onRequestPost as sync } from '../functions/api/sync';
 import { onRequestGet as adminOverview, practiceSummary } from '../functions/api/admin/overview';
+import { onRequestPost as unlock } from '../functions/api/admin/unlock';
+import { onRequestPost as login } from '../functions/api/auth/login';
+
+const KEY = 'long back office key 123';
 
 const ORIGIN = 'https://prepvio.de';
 let env: any;
@@ -32,7 +36,7 @@ async function signUp(email: string) {
 
 beforeEach(async () => {
   resetMigrationState();
-  env = { DB: makeD1(), RESEND_API_KEY: 'test', VOUCHERS: 'LEO10=toefl:basis:20', ADMIN_EMAILS: 'Chef@Example.com, other@example.com' };
+  env = { DB: makeD1(), RESEND_API_KEY: 'test', VOUCHERS: 'LEO10=toefl:basis:20', ADMIN_EMAILS: 'Chef@Example.com, other@example.com', ADMIN_KEY: KEY };
   await migrate(env.DB);
   mails = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -59,7 +63,8 @@ describe('back office', () => {
     const s = await call(sync, ctx('/api/sync', { set: { 'toefl.done': done, 'toefl.history': hist } }, c));
     expect(s.status).toBe(200);
     const boss = await signUp('chef@example.com');
-    const r = await call(adminOverview, ctx('/api/admin/overview', undefined, boss));
+    const adm = cookieOf(await call(unlock, ctx('/api/admin/unlock', { key: KEY }, boss)));
+    const r = await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; ${adm}`));
     expect(r.status).toBe(200);
     const d = (await r.json()) as any;
     expect(d.totals).toMatchObject({ users: 2, verified: 2, vouchers: 1, purchases: 0 });
@@ -69,6 +74,44 @@ describe('back office', () => {
     expect(k.mails).toBe(1);
     expect(d.codes.LEO10).toMatchObject({ uses: 1, exam: 'toefl', product: 'basis' });
     expect(d.mails.some((m: any) => m.email === 'kunde@example.com' && m.kind === 'Bestätigung' && m.ok)).toBe(true);
+  });
+
+  it('needs the separate back-office password on top of the admin account', async () => {
+    const boss = await signUp('chef@example.com');
+    const locked = await call(adminOverview, ctx('/api/admin/overview', undefined, boss));
+    expect(locked.status).toBe(403);
+    expect(((await locked.json()) as any).code).toBe('admin_locked');
+    const wrong = await call(unlock, ctx('/api/admin/unlock', { key: 'guess' }, boss));
+    expect(wrong.status).toBe(403);
+    expect(wrong.headers.get('set-cookie')).toBeNull();
+    // customers cannot even try
+    const c = await signUp('kunde@example.com');
+    expect((await call(unlock, ctx('/api/admin/unlock', { key: KEY }, c))).status).toBe(403);
+    // right key: works, but only together with the same login session
+    const adm = cookieOf(await call(unlock, ctx('/api/admin/unlock', { key: KEY }, boss)));
+    expect(adm.startsWith('__Host-pv_adm=')).toBe(true);
+    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; ${adm}`))).status).toBe(200);
+    const other = cookieOf(await call(login, ctx('/api/auth/login', { email: 'chef@example.com', password: 'correct horse battery' })));
+    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${other}; ${adm}`))).status).toBe(403);
+    // tampered or expired cookie
+    const [, v] = adm.split('=');
+    const [, sig] = v.split('.');
+    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; __Host-pv_adm=${Date.now() + 3600e3 * 7}.${sig}`))).status).toBe(403);
+    vi.useFakeTimers({ now: Date.now() + 9 * 3600e3, toFake: ['Date'] });
+    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; ${adm}`))).status).toBe(403);
+    vi.useRealTimers();
+  });
+
+  it('stays closed without a strong ADMIN_KEY and limits guessing', async () => {
+    const boss = await signUp('chef@example.com');
+    env.ADMIN_KEY = 'short';
+    expect((await call(unlock, ctx('/api/admin/unlock', { key: 'short' }, boss))).status).toBe(403);
+    env.ADMIN_KEY = KEY;
+    const codes: number[] = [];
+    for (let i = 0; i < 6; i++) codes.push((await call(unlock, ctx('/api/admin/unlock', { key: 'nope' + i }, boss))).status);
+    expect(codes.slice(0, 5).every((c) => c === 403)).toBe(true);
+    expect(codes[5]).toBe(429);
+    expect((await call(unlock, ctx('/api/admin/unlock', { key: KEY }, boss))).status).toBe(429);
   });
 
   it('summarises practice without reading answers', () => {

@@ -104,12 +104,43 @@ function message(title: string, text: string) {
   root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, title), el('p', { class: 'kt-muted' }, text), el('a', { class: 'lp-btn lp-btn-primary', href: '/' }, 'Zur Startseite')));
 }
 
-(async () => {
+function unlockForm(note = '') {
+  const input = el('input', { type: 'password', class: 'ad-search', autocomplete: 'current-password', placeholder: 'Backoffice-Passwort', 'aria-label': 'Backoffice-Passwort' }) as HTMLInputElement;
+  const err = el('p', { class: 'kt-muted', role: 'alert' }, note);
+  const btn = el('button', { class: 'lp-btn lp-btn-primary', type: 'submit' }, 'Entsperren');
+  const form = el('form', { class: 'ad-unlock' }, input, btn) as HTMLFormElement;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.setAttribute('disabled', '');
+    const r = await fetch('/api/admin/unlock', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: input.value }) }).catch(() => null);
+    input.value = '';
+    btn.removeAttribute('disabled');
+    if (r?.ok) return load();
+    err.textContent = r?.status === 429 ? 'Zu viele Versuche. Bitte warte 15 Minuten.' : 'Das Passwort stimmt nicht.';
+  });
+  root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, 'Backoffice entsperren'),
+    el('p', { class: 'kt-muted' }, 'Zweiter Schritt: Gib das eigene Backoffice-Passwort ein. Die Freigabe gilt 8 Stunden und nur in dieser Anmeldung.'), form, err));
+  input.focus();
+}
+
+async function lock() {
+  await fetch('/api/admin/unlock', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lock: true }) }).catch(() => null);
+  unlockForm('Backoffice gesperrt.');
+}
+
+async function load() {
   const r = await fetch('/api/admin/overview', { credentials: 'same-origin' }).catch(() => null);
   if (!r) return message('Keine Verbindung', 'Bitte lade die Seite neu.');
   if (r.status === 401) return message('Bitte zuerst anmelden', 'Melde dich auf der Startseite mit deinem Prepvio-Konto an und öffne dann wieder /admin.');
-  if (r.status === 403) return message('Kein Zugriff', 'Dieses Konto ist nicht als Admin eingetragen.');
+  if (r.status === 403) {
+    const code = (await r.json().catch(() => ({})))?.code;
+    return code === 'admin_locked' ? unlockForm() : message('Kein Zugriff', 'Dieses Konto ist nicht als Admin eingetragen.');
+  }
   const d = await r.json().catch(() => null);
   if (!d || !d.ok) return message('Fehler', 'Die Daten konnten nicht geladen werden.');
   render(d as Data);
-})();
+  const head = root.querySelector('.lp-wrap');
+  head?.prepend(Object.assign(el('button', { class: 'lp-btn ad-lock', type: 'button' }, 'Backoffice sperren'), { onclick: lock }));
+}
+
+load();

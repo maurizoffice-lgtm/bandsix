@@ -18,6 +18,8 @@ export interface AppEnv {
   AI_MODEL?: string;
   /** Comma-separated e-mail addresses allowed to open the back office (/admin). */
   ADMIN_EMAILS?: string;
+  /** Separate back-office password (secret, at least 16 characters). Without it /admin stays closed. */
+  ADMIN_KEY?: string;
 }
 
 export interface Ctx<E = AppEnv> {
