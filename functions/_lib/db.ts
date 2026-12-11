@@ -76,6 +76,20 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE ai_calls ADD COLUMN in_tokens INTEGER`, `ALTER TABLE ai_calls ADD COLUMN out_tokens INTEGER`],
   // 6: account page: display name and consent to news mails (off by default)
   [`ALTER TABLE users ADD COLUMN name TEXT`, `ALTER TABLE users ADD COLUMN news_opt_in INTEGER NOT NULL DEFAULT 0`],
+  // 7: a log of every mail sent and voucher code names (for the back office)
+  [
+    `CREATE TABLE IF NOT EXISTS mail_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+      to_addr TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      ok INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS mail_log_user ON mail_log(user_id, created_at)`,
+    `ALTER TABLE purchases ADD COLUMN code TEXT`,
+  ],
 ];
 
 let ready: Promise<void> | null = null;

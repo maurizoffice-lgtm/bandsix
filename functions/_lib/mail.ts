@@ -6,20 +6,30 @@ interface Mail {
   subject: string;
   text: string;
   html: string;
+  reply_to?: string;
 }
 
-export async function sendMail(env: AppEnv, mail: Mail): Promise<boolean> {
+/** What the back office shows for a sent mail: who it was for and what kind it was. */
+export interface MailMeta { kind: string; userId?: string | null }
+
+export async function sendMail(env: AppEnv, mail: Mail, meta?: MailMeta): Promise<boolean> {
+  let ok = false;
   if (!env.RESEND_API_KEY) {
     console.log('[mail not configured]', mail.to, mail.subject);
-    return false;
+  } else {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || 'Prepvio <noreply@prepvio.de>', ...mail }),
+    });
+    if (!r.ok) console.error('mail failed', r.status, await r.text().catch(() => ''));
+    ok = r.ok;
   }
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'Prepvio <noreply@prepvio.de>', ...mail }),
-  });
-  if (!r.ok) console.error('mail failed', r.status, await r.text().catch(() => ''));
-  return r.ok;
+  if (meta && env.DB) {
+    await env.DB.prepare('INSERT INTO mail_log (user_id, to_addr, kind, subject, ok, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(meta.userId ?? null, mail.to, meta.kind, mail.subject.slice(0, 200), ok ? 1 : 0, Date.now()).run().catch(() => {});
+  }
+  return ok;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

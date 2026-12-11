@@ -847,3 +847,11 @@ body .lp-kicker{text-transform:none;letter-spacing:-.01em;font-family:var(--f-di
 /* whatever follows the paused runs keeps clear space, also when it carries its own margins */
 .resume-list + *{margin-top:0}
 .band-in > .resume-list:not(:last-child){margin-bottom:clamp(20px,2.6vw,28px)!important}
+
+/* v4: drawn speaker portraits and scene sketches (public/ext/people.js) */
+.av.av-art{padding:0;background:transparent}
+.av.av-art svg{width:100%;height:100%;display:block;border-radius:50%}
+.stagecard .av.av-art{width:80px;height:80px}
+.scene{grid-template-columns:minmax(200px,280px) 1fr}
+.scene svg{border-radius:16px;box-shadow:0 10px 26px -14px rgba(29,32,64,.45)}
+@media (max-width:640px){.scene{grid-template-columns:1fr}.scene svg{max-width:340px}}

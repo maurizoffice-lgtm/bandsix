@@ -13,7 +13,7 @@ export const onRequestPost = handle(async ({ request, env, waitUntil }) => {
   const user = await findByEmail(env, email);
   if (user) {
     const token = await issueToken(env, user.id, 'reset');
-    waitUntil(sendMail(env, { to: email, ...resetMail(link(request, '/?reset=', token)) }));
+    waitUntil(sendMail(env, { to: email, ...resetMail(link(request, '/?reset=', token)) }, { kind: 'Passwort zurücksetzen', userId: user.id }));
   }
   return json({ ok: true });
 });

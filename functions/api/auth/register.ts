@@ -20,7 +20,7 @@ export const onRequestPost = handle(async ({ request, env, waitUntil }) => {
   const existing = await findByEmail(env, email);
   if (existing && (existing.email_verified || existing.google_sub)) {
     const token = await issueToken(env, existing.id, 'reset');
-    waitUntil(sendMail(env, { to: email, ...existsMail(link(request, '/?reset=', token)) }));
+    waitUntil(sendMail(env, { to: email, ...existsMail(link(request, '/?reset=', token)) }, { kind: 'Konto existiert schon', userId: existing.id }));
     return json({ ok: true, pending: 'verify' });
   }
 
@@ -42,6 +42,6 @@ export const onRequestPost = handle(async ({ request, env, waitUntil }) => {
     }
   }
   const token = await issueToken(env, userId, 'verify');
-  waitUntil(sendMail(env, { to: email, ...verifyMail(link(request, '/api/auth/verify?t=', token)) }));
+  waitUntil(sendMail(env, { to: email, ...verifyMail(link(request, '/api/auth/verify?t=', token)) }, { kind: 'Bestätigung', userId }));
   return json({ ok: true, pending: 'verify' });
 });
