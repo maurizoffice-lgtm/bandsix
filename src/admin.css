@@ -23,6 +23,4 @@
 .ad-pill.warn{background:#fff1e6;color:#a6460f}
 .ad-empty{text-align:center;color:var(--muted)}
 .kt-muted{color:var(--muted);margin:0 0 12px;line-height:1.5}
-.ad-unlock{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.ad-unlock input{flex:1 1 220px}
 .ad-lock{float:right;margin-top:4px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.35)}

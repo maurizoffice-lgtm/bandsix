@@ -23,7 +23,7 @@ export function practiceSummary(rows: { k: string; v: string }[]) {
 }
 
 export const onRequestGet = handle(async ({ request, env }) => {
-  await requireAdmin(env, request);
+  const admin = await requireAdmin(env, request);
   const t = now(), db = env.DB;
   const users = await db.prepare(`SELECT u.id, u.email, u.name, u.email_verified, u.google_sub IS NOT NULL AS google, u.created_at, u.last_login_at, u.news_opt_in,
       (SELECT MAX(last_seen) FROM sessions s WHERE s.user_id = u.id) AS last_seen,
@@ -47,6 +47,7 @@ export const onRequestGet = handle(async ({ request, env }) => {
 
   const week = t - 7 * DAY;
   return json({
+    admin: admin.email,
     ok: true,
     totals: {
       users: users.results.length,

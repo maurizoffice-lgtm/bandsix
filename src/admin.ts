@@ -1,13 +1,11 @@
 // Back office (/admin): who signed up, what they bought or redeemed, what they practised, which mails went out.
-// Only accounts listed in the Cloudflare variable ADMIN_EMAILS get data (checked on the server).
+// Data comes only through Cloudflare Access on admin.prepvio.de (checked on the server, see functions/_lib/admin.ts).
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/sora';
 import './theme.css';
 import './landing.css';
 import './konto.css';
-import './account.css';
 import './admin.css';
-import { account } from './account';
 
 document.documentElement.dataset.theme = 'light';
 const root = document.getElementById('admin')!;
@@ -102,60 +100,29 @@ function render(d: Data) {
           : el('p', { class: 'kt-muted' }, 'Noch keine Mails.'))));
 }
 
-function message(title: string, text: string, action?: { label: string; run: () => void }) {
-  const btn = action
-    ? Object.assign(el('button', { class: 'lp-btn lp-btn-primary', type: 'button' }, action.label), { onclick: action.run })
-    : el('a', { class: 'lp-btn lp-btn-primary', href: '/' }, 'Zur Startseite');
-  root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, title), el('p', { class: 'kt-muted' }, text), btn));
+function message(title: string, text: string) {
+  root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, title), el('p', { class: 'kt-muted' }, text)));
 }
 
-function unlockForm(note = '') {
-  const input = el('input', { type: 'password', class: 'ad-search', autocomplete: 'current-password', placeholder: 'Backoffice-Passwort', 'aria-label': 'Backoffice-Passwort' }) as HTMLInputElement;
-  const err = el('p', { class: 'kt-muted', role: 'alert' }, note);
-  const btn = el('button', { class: 'lp-btn lp-btn-primary', type: 'submit' }, 'Entsperren');
-  const form = el('form', { class: 'ad-unlock' }, input, btn) as HTMLFormElement;
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    btn.setAttribute('disabled', '');
-    const r = await fetch('/api/admin/unlock', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: input.value }) }).catch(() => null);
-    input.value = '';
-    btn.removeAttribute('disabled');
-    if (r?.ok) return load();
-    err.textContent = r?.status === 429 ? 'Zu viele Versuche. Bitte warte 15 Minuten.' : 'Das Passwort stimmt nicht.';
-  });
-  root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, 'Backoffice entsperren'),
-    el('p', { class: 'kt-muted' }, 'Zweiter Schritt: Gib das eigene Backoffice-Passwort ein. Die Freigabe gilt 8 Stunden und nur in dieser Anmeldung.'), form, err));
-  input.focus();
-}
-
-async function lock() {
-  await fetch('/api/admin/unlock', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lock: true }) }).catch(() => null);
-  unlockForm('Backoffice gesperrt.');
-}
+const WHY: Record<string, [string, string]> = {
+  access_not_configured: ['Backoffice noch nicht eingerichtet', 'In Cloudflare fehlen ACCESS_TEAM_DOMAIN oder ACCESS_AUD. Danach das Deployment neu starten.'],
+  access_missing: ['Kein Zugriff', 'Das Backoffice öffnet sich nur über admin.prepvio.de nach der Cloudflare-Anmeldung.'],
+  access_invalid: ['Anmeldung abgelaufen', 'Bitte lade die Seite neu und melde dich erneut über Cloudflare an.'],
+};
 
 async function load() {
   const r = await fetch('/api/admin/overview', { credentials: 'same-origin' }).catch(() => null);
   if (!r) return message('Keine Verbindung', 'Bitte lade die Seite neu.');
-  if (r.status === 401) return message('Bitte zuerst anmelden', 'Melde dich mit deinem Prepvio-Konto an. Danach geht es hier direkt weiter.', { label: 'Anmelden', run: () => account.open('login') });
-  if (r.status === 403) {
-    const code = (await r.json().catch(() => ({})))?.code;
-    if (code === 'admin_locked') return unlockForm();
-    const me = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
-    const email = me?.user?.email || 'unbekannt';
-    const why: Record<string, string> = {
-      admin_no_emails: 'In Cloudflare ist noch keine Admin-E-Mail eingetragen. Lege die Variable ADMIN_EMAILS an (Production) und starte das Deployment neu.',
-      admin_unverified: `Du bist als ${email} angemeldet, aber die E-Mail ist noch nicht bestätigt. Klick auf den Link in der Bestätigungsmail.`,
-      admin_no_key: 'Das Backoffice-Passwort fehlt in Cloudflare oder ist kürzer als 16 Zeichen. Lege das Secret ADMIN_KEY an (Production) und starte das Deployment neu.',
-    };
-    const other = { label: 'Abmelden und anders anmelden', run: () => void account.logout().then(() => account.open('login')) };
-    return message('Kein Zugriff', why[code] || `Du bist als ${email} angemeldet. Diese Adresse steht nicht in ADMIN_EMAILS. Trag genau diese Adresse in Cloudflare ein oder melde dich mit der eingetragenen an.`, other);
+  if (!r.ok) {
+    const code = (await r.json().catch(() => ({})))?.code as string;
+    const [t, x] = WHY[code] || ['Fehler', 'Die Daten konnten nicht geladen werden.'];
+    return message(t, x);
   }
   const d = await r.json().catch(() => null);
   if (!d || !d.ok) return message('Fehler', 'Die Daten konnten nicht geladen werden.');
   render(d as Data);
   const head = root.querySelector('.lp-wrap');
-  head?.prepend(Object.assign(el('button', { class: 'lp-btn ad-lock', type: 'button' }, 'Backoffice sperren'), { onclick: lock }));
+  head?.prepend(el('a', { class: 'lp-btn ad-lock', href: '/cdn-cgi/access/logout' }, `Abmelden (${d.admin})`));
 }
 
-account.onChange(() => void load());
 load();
