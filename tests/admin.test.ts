@@ -6,10 +6,26 @@ import { onRequestGet as verify } from '../functions/api/auth/verify';
 import { onRequestPost as voucher } from '../functions/api/voucher';
 import { onRequestPost as sync } from '../functions/api/sync';
 import { onRequestGet as adminOverview, practiceSummary } from '../functions/api/admin/overview';
-import { onRequestPost as unlock } from '../functions/api/admin/unlock';
-import { onRequestPost as login } from '../functions/api/auth/login';
+import { resetAccessCache } from '../functions/_lib/admin';
+import { onRequest as middleware } from '../functions/_middleware';
 
-const KEY = 'long back office key 123';
+const TEAM = 'https://prepvio.cloudflareaccess.com';
+const AUD = 'aud-tag-123';
+let keys: CryptoKeyPair;
+const b64 = (b: ArrayBuffer | Uint8Array) => Buffer.from(b instanceof Uint8Array ? b : new Uint8Array(b)).toString('base64url');
+async function jwt(claims: Record<string, unknown>, kid = 'k1', pair = keys) {
+  const h = b64(Buffer.from(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' })));
+  const p = b64(Buffer.from(JSON.stringify(claims)));
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(`${h}.${p}`));
+  return `${h}.${p}.${b64(sig)}`;
+}
+const good = () => ({ aud: [AUD], iss: TEAM, email: 'Chef@Example.com', exp: Math.floor(Date.now() / 1000) + 3600 });
+function adminCtx(token?: string) {
+  const c = ctx('/api/admin/overview');
+  const h = new Headers(c.request.headers);
+  if (token) h.set('cf-access-jwt-assertion', token);
+  return { ...c, request: new Request(c.request.url, { headers: h }) };
+}
 
 const ORIGIN = 'https://prepvio.de';
 let env: any;
@@ -36,28 +52,33 @@ async function signUp(email: string) {
 
 beforeEach(async () => {
   resetMigrationState();
-  env = { DB: makeD1(), RESEND_API_KEY: 'test', VOUCHERS: 'LEO10=toefl:basis:20', ADMIN_EMAILS: 'Chef@Example.com, other@example.com', ADMIN_KEY: KEY };
+  env = { DB: makeD1(), RESEND_API_KEY: 'test', VOUCHERS: 'LEO10=toefl:basis:20', ACCESS_TEAM_DOMAIN: 'prepvio.cloudflareaccess.com', ACCESS_AUD: AUD };
   await migrate(env.DB);
   mails = [];
+  resetAccessCache();
+  keys ||= (await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+  const pub = await crypto.subtle.exportKey('jwk', keys.publicKey);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (String(url) === TEAM + '/cdn-cgi/access/certs') return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'k1' }] }));
     if (String(url).includes('resend.com')) { mails.push(JSON.parse(String(init.body)).text); return new Response('{}'); }
     throw new Error('unexpected fetch ' + url);
   });
 });
 
 describe('back office', () => {
-  it('is closed to visitors and to customers', async () => {
-    expect((await call(adminOverview, ctx('/api/admin/overview'))).status).toBe(401);
+  it('needs a valid Cloudflare Access token', async () => {
     const c = await signUp('kunde@example.com');
     expect((await call(adminOverview, ctx('/api/admin/overview', undefined, c))).status).toBe(403);
-    env.ADMIN_EMAILS = '';
-    const boss = await signUp('chef@example.com');
-    const r = await call(adminOverview, ctx('/api/admin/overview', undefined, boss));
-    expect(r.status).toBe(403);
-    expect(((await r.json()) as any).code).toBe('admin_no_emails');
-    expect(((await (await call(adminOverview, ctx('/api/admin/overview', undefined, c))).json()) as any).code).toBe('admin_no_emails');
-    env.ADMIN_EMAILS = 'chef@example.com';
-    expect(((await (await call(adminOverview, ctx('/api/admin/overview', undefined, c))).json()) as any).code).toBe('not_admin');
+    const code = async (t?: string) => ((await (await call(adminOverview, adminCtx(t))).json()) as any).code;
+    expect(await code()).toBe('access_missing');
+    expect(await code('a.b.c')).toBe('access_invalid');
+    expect(await code(await jwt({ ...good(), aud: ['other'] }))).toBe('access_invalid');
+    expect(await code(await jwt({ ...good(), iss: 'https://evil.cloudflareaccess.com' }))).toBe('access_invalid');
+    expect(await code(await jwt({ ...good(), exp: Math.floor(Date.now() / 1000) - 10 }))).toBe('access_invalid');
+    const other = (await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+    expect(await code(await jwt(good(), 'k1', other))).toBe('access_invalid');
+    env.ACCESS_AUD = '';
+    expect(await code(await jwt(good()))).toBe('access_not_configured');
   });
 
   it('shows customers, codes, practice and sent mails', async () => {
@@ -67,11 +88,11 @@ describe('back office', () => {
     const hist = JSON.stringify([{ overall: 4.5 }]);
     const s = await call(sync, ctx('/api/sync', { set: { 'toefl.done': done, 'toefl.history': hist } }, c));
     expect(s.status).toBe(200);
-    const boss = await signUp('chef@example.com');
-    const adm = cookieOf(await call(unlock, ctx('/api/admin/unlock', { key: KEY }, boss)));
-    const r = await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; ${adm}`));
+    await signUp('chef@example.com');
+    const r = await call(adminOverview, adminCtx(await jwt(good())));
     expect(r.status).toBe(200);
     const d = (await r.json()) as any;
+    expect(d.admin).toBe('chef@example.com');
     expect(d.totals).toMatchObject({ users: 2, verified: 2, vouchers: 1, purchases: 0 });
     const k = d.users.find((u: any) => u.email === 'kunde@example.com');
     expect(k.purchases[0]).toMatchObject({ exam: 'toefl', product: 'basis', source: 'voucher', code: 'LEO10' });
@@ -81,44 +102,19 @@ describe('back office', () => {
     expect(d.mails.some((m: any) => m.email === 'kunde@example.com' && m.kind === 'Bestätigung' && m.ok)).toBe(true);
   });
 
-  it('needs the separate back-office password on top of the admin account', async () => {
-    const boss = await signUp('chef@example.com');
-    const locked = await call(adminOverview, ctx('/api/admin/overview', undefined, boss));
-    expect(locked.status).toBe(403);
-    expect(((await locked.json()) as any).code).toBe('admin_locked');
-    const wrong = await call(unlock, ctx('/api/admin/unlock', { key: 'guess' }, boss));
-    expect(wrong.status).toBe(403);
-    expect(wrong.headers.get('set-cookie')).toBeNull();
-    // customers cannot even try
-    const c = await signUp('kunde@example.com');
-    expect((await call(unlock, ctx('/api/admin/unlock', { key: KEY }, c))).status).toBe(403);
-    // right key: works, but only together with the same login session
-    const adm = cookieOf(await call(unlock, ctx('/api/admin/unlock', { key: KEY }, boss)));
-    expect(adm.startsWith('__Host-pv_adm=')).toBe(true);
-    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; ${adm}`))).status).toBe(200);
-    const other = cookieOf(await call(login, ctx('/api/auth/login', { email: 'chef@example.com', password: 'correct horse battery' })));
-    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${other}; ${adm}`))).status).toBe(403);
-    // tampered or expired cookie
-    const [, v] = adm.split('=');
-    const [, sig] = v.split('.');
-    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; __Host-pv_adm=${Date.now() + 3600e3 * 7}.${sig}`))).status).toBe(403);
-    vi.useFakeTimers({ now: Date.now() + 9 * 3600e3, toFake: ['Date'] });
-    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, `${boss}; ${adm}`))).status).toBe(403);
-    vi.useRealTimers();
-  });
-
-  it('stays closed without a strong ADMIN_KEY and limits guessing', async () => {
-    const boss = await signUp('chef@example.com');
-    env.ADMIN_KEY = 'short';
-    const r = await call(unlock, ctx('/api/admin/unlock', { key: 'short' }, boss));
-    expect(r.status).toBe(403);
-    expect(((await r.json()) as any).code).toBe('admin_no_key');
-    env.ADMIN_KEY = KEY;
-    const codes: number[] = [];
-    for (let i = 0; i < 6; i++) codes.push((await call(unlock, ctx('/api/admin/unlock', { key: 'nope' + i }, boss))).status);
-    expect(codes.slice(0, 5).every((c) => c === 403)).toBe(true);
-    expect(codes[5]).toBe(429);
-    expect((await call(unlock, ctx('/api/admin/unlock', { key: KEY }, boss))).status).toBe(429);
+  it('exists only on the admin host', async () => {
+    const run = async (url: string) => {
+      const request = new Request(url);
+      return middleware({ request, env: { SITE_PUBLIC: 'true' }, next: async () => new Response('page') } as any);
+    };
+    expect((await run('https://prepvio.de/admin')).status).toBe(404);
+    expect((await run('https://prepvio.pages.dev/api/admin/overview')).status).toBe(404);
+    expect(await (await run('https://prepvio.de/')).text()).toBe('page');
+    expect((await run('https://admin.prepvio.de/')).headers.get('location')).toBe('/admin');
+    expect(await (await run('https://admin.prepvio.de/admin')).text()).toBe('page');
+    expect(await (await run('https://admin.prepvio.de/assets/x.js')).text()).toBe('page');
+    expect((await run('https://admin.prepvio.de/konto')).status).toBe(404);
+    expect((await run('https://admin.prepvio.de/api/sync')).status).toBe(404);
   });
 
   it('summarises practice without reading answers', () => {
@@ -127,10 +123,3 @@ describe('back office', () => {
   });
 });
 
-import { adminList } from '../functions/_lib/admin';
-describe('ADMIN_EMAILS parsing', () => {
-  it('ignores quotes, brackets, mailto and separators', () => {
-    expect(adminList({ ADMIN_EMAILS: '"Chef@Example.com"' } as any)).toEqual(['chef@example.com']);
-    expect(adminList({ ADMIN_EMAILS: 'Name <a@b.de>; mailto:c@d.de\n e@f.de ' } as any)).toEqual(['a@b.de', 'c@d.de', 'e@f.de']);
-  });
-});

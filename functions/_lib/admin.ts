@@ -1,62 +1,59 @@
-// Back office access needs two things:
-// 1. a signed-in, confirmed account whose address is listed in ADMIN_EMAILS, and
-// 2. the separate back-office password (secret ADMIN_KEY), entered once per session.
-// Entering it sets a short-lived cookie bound to the current login session. Without ADMIN_KEY
-// (or with one shorter than 16 characters) the back office stays closed for everyone.
-import { type AppEnv, HttpError, now } from './app';
-import { b64url, safeEqual, sha256 } from './crypto';
-import { readCookie, requireAuth, type Auth } from './session';
+// Back office access goes through Cloudflare Access (Zero Trust), not through Prepvio accounts.
+// - The back office only answers on ADMIN_HOST (default admin.prepvio.de); _middleware.ts hides it elsewhere.
+// - Cloudflare Access sits in front of that host: it runs the login (with its own second factor)
+//   and only then passes the request on, with a signed JWT in the Cf-Access-Jwt-Assertion header.
+// - Every admin API call checks that JWT here: signature (team keys), audience (ACCESS_AUD),
+//   issuer (ACCESS_TEAM_DOMAIN) and expiry. Without both settings the back office stays closed.
+import { type AppEnv, HttpError } from './app';
+import { fromB64url } from './crypto';
 
-export const ADMIN_COOKIE = '__Host-pv_adm';
-export const ADMIN_TTL = 8 * 60 * 60 * 1000;
-const MIN_KEY = 16;
+export const DEFAULT_ADMIN_HOST = 'admin.prepvio.de';
 
-export function adminList(env: AppEnv): string[] {
-  // Tolerant: quotes, <angle brackets>, "mailto:" and any separators are ignored.
-  return (env.ADMIN_EMAILS || '').toLowerCase().match(/[^\s,;"'<>:]+@[^\s,;"'<>]+/g) || [];
+export function teamUrl(env: AppEnv): string | null {
+  const d = (env.ACCESS_TEAM_DOMAIN || '').trim().replace(/\/+$/, '');
+  if (!d) return null;
+  return /^https?:\/\//.test(d) ? d : `https://${d}`;
 }
 
-export const adminKeyOk = (env: AppEnv) => typeof env.ADMIN_KEY === 'string' && env.ADMIN_KEY.trim().length >= MIN_KEY;
+export const accessConfigured = (env: AppEnv) => !!(teamUrl(env) && (env.ACCESS_AUD || '').trim());
 
-/** Step 1 only: the account is on the admin list and the back office is switched on. */
-export async function requireAdminAccount(env: AppEnv, request: Request): Promise<Auth> {
-  const auth = await requireAuth(env, request);
-  const list = adminList(env);
-  // Distinct codes so the owner sees what is missing. Accounts not on the list learn nothing about the setup.
-  if (!list.length) throw new HttpError(403, 'admin_no_emails');
-  if (!list.includes(auth.user.email.toLowerCase())) throw new HttpError(403, 'not_admin');
-  if (!auth.user.email_verified) throw new HttpError(403, 'admin_unverified');
-  if (!adminKeyOk(env)) throw new HttpError(403, 'admin_no_key');
-  return auth;
+interface Jwk { kid: string; kty: string; n: string; e: string; alg?: string }
+let certCache: { url: string; at: number; keys: Jwk[] } | null = null;
+
+async function teamKeys(url: string, force = false): Promise<Jwk[]> {
+  if (!force && certCache && certCache.url === url && Date.now() - certCache.at < 3_600_000) return certCache.keys;
+  const r = await fetch(`${url}/cdn-cgi/access/certs`);
+  if (!r.ok) throw new HttpError(503, 'access_certs_unavailable');
+  const keys = ((await r.json()) as { keys?: Jwk[] }).keys || [];
+  certCache = { url, at: Date.now(), keys };
+  return keys;
 }
 
-async function sign(env: AppEnv, payload: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ADMIN_KEY!), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return b64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload))));
+export function resetAccessCache() { certCache = null; }
+
+const dec = (s: string) => JSON.parse(new TextDecoder().decode(fromB64url(s)));
+
+/** Verifies the Cloudflare Access token and returns the signed-in e-mail. */
+export async function requireAdmin(env: AppEnv, request: Request): Promise<{ email: string }> {
+  const url = teamUrl(env);
+  const aud = (env.ACCESS_AUD || '').trim();
+  if (!url || !aud) throw new HttpError(403, 'access_not_configured');
+  const token = request.headers.get('cf-access-jwt-assertion') || '';
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new HttpError(403, 'access_missing');
+  let header: { kid?: string; alg?: string }, claims: { aud?: string | string[]; iss?: string; exp?: number; nbf?: number; email?: string };
+  try { header = dec(parts[0]); claims = dec(parts[1]); } catch { throw new HttpError(403, 'access_invalid'); }
+  if (header.alg !== 'RS256') throw new HttpError(403, 'access_invalid');
+  let jwk = (await teamKeys(url)).find((k) => k.kid === header.kid);
+  if (!jwk) jwk = (await teamKeys(url, true)).find((k) => k.kid === header.kid); // keys rotate
+  if (!jwk) throw new HttpError(403, 'access_invalid');
+  const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, fromB64url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+  if (!ok) throw new HttpError(403, 'access_invalid');
+  const now = Math.floor(Date.now() / 1000);
+  const auds = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!auds.includes(aud) || claims.iss !== url || !claims.exp || claims.exp < now || (claims.nbf && claims.nbf > now + 60)) throw new HttpError(403, 'access_invalid');
+  if (!claims.email) throw new HttpError(403, 'access_invalid');
+  return { email: String(claims.email).toLowerCase() };
 }
 
-/** Cookie value: expiry.signature, where the signature covers the expiry and the login session. */
-export async function adminCookie(env: AppEnv, auth: Auth, t = now()): Promise<string> {
-  const exp = t + ADMIN_TTL;
-  const value = `${exp}.${await sign(env, `${exp}|${auth.idHash}`)}`;
-  return `${ADMIN_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ADMIN_TTL / 1000}`;
-}
-
-export const clearAdminCookie = () => `${ADMIN_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
-
-/** Compares the entered password with ADMIN_KEY in constant time. */
-export async function checkAdminKey(env: AppEnv, entered: string): Promise<boolean> {
-  if (!adminKeyOk(env) || !entered) return false;
-  return safeEqual(await sha256(entered), await sha256(env.ADMIN_KEY!));
-}
-
-/** Both steps: admin account plus a valid back-office cookie for this login session. */
-export async function requireAdmin(env: AppEnv, request: Request): Promise<Auth> {
-  const auth = await requireAdminAccount(env, request);
-  const raw = readCookie(request, ADMIN_COOKIE) || '';
-  const [expS, sig] = raw.split('.');
-  const exp = Number(expS);
-  if (!sig || !Number.isFinite(exp) || exp < now() || exp > now() + ADMIN_TTL) throw new HttpError(403, 'admin_locked');
-  if (!safeEqual(sig, await sign(env, `${exp}|${auth.idHash}`))) throw new HttpError(403, 'admin_locked');
-  return auth;
-}

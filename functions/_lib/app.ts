@@ -16,10 +16,12 @@ export interface AppEnv {
   ANTHROPIC_API_KEY?: string;
   /** Optional model override, default claude-sonnet-5-5. */
   AI_MODEL?: string;
-  /** Comma-separated e-mail addresses allowed to open the back office (/admin). */
-  ADMIN_EMAILS?: string;
-  /** Separate back-office password (secret, at least 16 characters). Without it /admin stays closed. */
-  ADMIN_KEY?: string;
+  /** Back office (admin.prepvio.de behind Cloudflare Access): team domain, e.g. prepvio.cloudflareaccess.com. */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Back office: "Application Audience (AUD) Tag" of the Access application. */
+  ACCESS_AUD?: string;
+  /** Host that serves the back office, default admin.prepvio.de. */
+  ADMIN_HOST?: string;
 }
 
 export interface Ctx<E = AppEnv> {

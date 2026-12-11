@@ -6,6 +6,7 @@
 // Variables are set in Cloudflare: Pages project -> Settings -> Variables and Secrets.
 
 interface LockEnv {
+  ADMIN_HOST?: string;
   SITE_PUBLIC?: string;
   SITE_PASSWORD?: string;
   DB?: D1Database;
@@ -116,11 +117,31 @@ async function tooMany(env: LockEnv, request: Request): Promise<boolean> {
   }
 }
 
+const isAdminPath = (p: string) => p === '/admin' || p === '/admin.html' || p.startsWith('/api/admin/');
+// Static files the back office page needs on its own host.
+const isAsset = (p: string) => p.startsWith('/assets/') || /^\/favicon[^/]*$/.test(p);
+
+/** The back office lives only on ADMIN_HOST, which Cloudflare Access protects; elsewhere it does not exist. */
+async function routeAdmin(ctx: Ctx, url: URL): Promise<Response | null> {
+  const host = (ctx.env.ADMIN_HOST || 'admin.prepvio.de').toLowerCase();
+  const path = url.pathname;
+  if (url.hostname.toLowerCase() !== host) return isAdminPath(path) ? html('Not found', 404) : null;
+  if (path === '/') return new Response(null, { status: 302, headers: { location: '/admin', 'cache-control': 'no-store' } });
+  if (!isAdminPath(path) && !isAsset(path)) return html('Not found', 404);
+  const res = await ctx.next();
+  const out = new Response(res.body, res);
+  out.headers.set('x-robots-tag', NOINDEX);
+  out.headers.set('cache-control', 'no-store');
+  return out;
+}
+
 export const onRequest = async (ctx: Ctx): Promise<Response> => {
   const { request, env } = ctx;
+  const url = new URL(request.url);
+  const admin = await routeAdmin(ctx, url);
+  if (admin) return admin;
   if (env.SITE_PUBLIC === 'true') return ctx.next();
 
-  const url = new URL(request.url);
   const path = url.pathname;
   if (OPEN_PATHS.some((p) => path === p || path.startsWith(p + '/'))) return ctx.next();
 
