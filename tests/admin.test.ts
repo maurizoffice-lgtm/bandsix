@@ -126,3 +126,11 @@ describe('back office', () => {
       .toEqual({ ielts: { tasks: 1, mocks: 0, lastBand: null } });
   });
 });
+
+import { adminList } from '../functions/_lib/admin';
+describe('ADMIN_EMAILS parsing', () => {
+  it('ignores quotes, brackets, mailto and separators', () => {
+    expect(adminList({ ADMIN_EMAILS: '"Chef@Example.com"' } as any)).toEqual(['chef@example.com']);
+    expect(adminList({ ADMIN_EMAILS: 'Name <a@b.de>; mailto:c@d.de\n e@f.de ' } as any)).toEqual(['a@b.de', 'c@d.de', 'e@f.de']);
+  });
+});

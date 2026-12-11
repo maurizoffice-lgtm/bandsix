@@ -12,10 +12,11 @@ export const ADMIN_TTL = 8 * 60 * 60 * 1000;
 const MIN_KEY = 16;
 
 export function adminList(env: AppEnv): string[] {
-  return (env.ADMIN_EMAILS || '').split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  // Tolerant: quotes, <angle brackets>, "mailto:" and any separators are ignored.
+  return (env.ADMIN_EMAILS || '').toLowerCase().match(/[^\s,;"'<>:]+@[^\s,;"'<>]+/g) || [];
 }
 
-export const adminKeyOk = (env: AppEnv) => typeof env.ADMIN_KEY === 'string' && env.ADMIN_KEY.length >= MIN_KEY;
+export const adminKeyOk = (env: AppEnv) => typeof env.ADMIN_KEY === 'string' && env.ADMIN_KEY.trim().length >= MIN_KEY;
 
 /** Step 1 only: the account is on the admin list and the back office is switched on. */
 export async function requireAdminAccount(env: AppEnv, request: Request): Promise<Auth> {
