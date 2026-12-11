@@ -52,7 +52,12 @@ describe('back office', () => {
     expect((await call(adminOverview, ctx('/api/admin/overview', undefined, c))).status).toBe(403);
     env.ADMIN_EMAILS = '';
     const boss = await signUp('chef@example.com');
-    expect((await call(adminOverview, ctx('/api/admin/overview', undefined, boss))).status).toBe(403);
+    const r = await call(adminOverview, ctx('/api/admin/overview', undefined, boss));
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as any).code).toBe('admin_no_emails');
+    expect(((await (await call(adminOverview, ctx('/api/admin/overview', undefined, c))).json()) as any).code).toBe('admin_no_emails');
+    env.ADMIN_EMAILS = 'chef@example.com';
+    expect(((await (await call(adminOverview, ctx('/api/admin/overview', undefined, c))).json()) as any).code).toBe('not_admin');
   });
 
   it('shows customers, codes, practice and sent mails', async () => {
@@ -105,7 +110,9 @@ describe('back office', () => {
   it('stays closed without a strong ADMIN_KEY and limits guessing', async () => {
     const boss = await signUp('chef@example.com');
     env.ADMIN_KEY = 'short';
-    expect((await call(unlock, ctx('/api/admin/unlock', { key: 'short' }, boss))).status).toBe(403);
+    const r = await call(unlock, ctx('/api/admin/unlock', { key: 'short' }, boss));
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as any).code).toBe('admin_no_key');
     env.ADMIN_KEY = KEY;
     const codes: number[] = [];
     for (let i = 0; i < 6; i++) codes.push((await call(unlock, ctx('/api/admin/unlock', { key: 'nope' + i }, boss))).status);

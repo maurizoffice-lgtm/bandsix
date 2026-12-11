@@ -5,7 +5,9 @@ import '@fontsource-variable/sora';
 import './theme.css';
 import './landing.css';
 import './konto.css';
+import './account.css';
 import './admin.css';
+import { account } from './account';
 
 document.documentElement.dataset.theme = 'light';
 const root = document.getElementById('admin')!;
@@ -100,8 +102,11 @@ function render(d: Data) {
           : el('p', { class: 'kt-muted' }, 'Noch keine Mails.'))));
 }
 
-function message(title: string, text: string) {
-  root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, title), el('p', { class: 'kt-muted' }, text), el('a', { class: 'lp-btn lp-btn-primary', href: '/' }, 'Zur Startseite')));
+function message(title: string, text: string, action?: { label: string; run: () => void }) {
+  const btn = action
+    ? Object.assign(el('button', { class: 'lp-btn lp-btn-primary', type: 'button' }, action.label), { onclick: action.run })
+    : el('a', { class: 'lp-btn lp-btn-primary', href: '/' }, 'Zur Startseite');
+  root.replaceChildren(el('div', { class: 'lp-wrap kt-signin' }, el('h1', {}, title), el('p', { class: 'kt-muted' }, text), btn));
 }
 
 function unlockForm(note = '') {
@@ -131,10 +136,19 @@ async function lock() {
 async function load() {
   const r = await fetch('/api/admin/overview', { credentials: 'same-origin' }).catch(() => null);
   if (!r) return message('Keine Verbindung', 'Bitte lade die Seite neu.');
-  if (r.status === 401) return message('Bitte zuerst anmelden', 'Melde dich auf der Startseite mit deinem Prepvio-Konto an und öffne dann wieder /admin.');
+  if (r.status === 401) return message('Bitte zuerst anmelden', 'Melde dich mit deinem Prepvio-Konto an. Danach geht es hier direkt weiter.', { label: 'Anmelden', run: () => account.open('login') });
   if (r.status === 403) {
     const code = (await r.json().catch(() => ({})))?.code;
-    return code === 'admin_locked' ? unlockForm() : message('Kein Zugriff', 'Dieses Konto ist nicht als Admin eingetragen.');
+    if (code === 'admin_locked') return unlockForm();
+    const me = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
+    const email = me?.user?.email || 'unbekannt';
+    const why: Record<string, string> = {
+      admin_no_emails: 'In Cloudflare ist noch keine Admin-E-Mail eingetragen. Lege die Variable ADMIN_EMAILS an (Production) und starte das Deployment neu.',
+      admin_unverified: `Du bist als ${email} angemeldet, aber die E-Mail ist noch nicht bestätigt. Klick auf den Link in der Bestätigungsmail.`,
+      admin_no_key: 'Das Backoffice-Passwort fehlt in Cloudflare oder ist kürzer als 16 Zeichen. Lege das Secret ADMIN_KEY an (Production) und starte das Deployment neu.',
+    };
+    const other = { label: 'Abmelden und anders anmelden', run: () => void account.logout().then(() => account.open('login')) };
+    return message('Kein Zugriff', why[code] || `Du bist als ${email} angemeldet. Diese Adresse steht nicht in ADMIN_EMAILS. Trag genau diese Adresse in Cloudflare ein oder melde dich mit der eingetragenen an.`, other);
   }
   const d = await r.json().catch(() => null);
   if (!d || !d.ok) return message('Fehler', 'Die Daten konnten nicht geladen werden.');
@@ -143,4 +157,5 @@ async function load() {
   head?.prepend(Object.assign(el('button', { class: 'lp-btn ad-lock', type: 'button' }, 'Backoffice sperren'), { onclick: lock }));
 }
 
+account.onChange(() => void load());
 load();

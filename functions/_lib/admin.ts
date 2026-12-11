@@ -21,7 +21,11 @@ export const adminKeyOk = (env: AppEnv) => typeof env.ADMIN_KEY === 'string' && 
 export async function requireAdminAccount(env: AppEnv, request: Request): Promise<Auth> {
   const auth = await requireAuth(env, request);
   const list = adminList(env);
-  if (!adminKeyOk(env) || !list.length || !auth.user.email_verified || !list.includes(auth.user.email.toLowerCase())) throw new HttpError(403, 'not_admin');
+  // Distinct codes so the owner sees what is missing. Accounts not on the list learn nothing about the setup.
+  if (!list.length) throw new HttpError(403, 'admin_no_emails');
+  if (!list.includes(auth.user.email.toLowerCase())) throw new HttpError(403, 'not_admin');
+  if (!auth.user.email_verified) throw new HttpError(403, 'admin_unverified');
+  if (!adminKeyOk(env)) throw new HttpError(403, 'admin_no_key');
   return auth;
 }
 
