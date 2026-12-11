@@ -1,0 +1,25 @@
+/* Back office (/admin) */
+.ad-tag{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#cfc8ff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 12px}
+.ad-hero h1{font-size:clamp(30px,4.4vw,48px)}
+.admin-page main#admin{padding:0}
+.ad-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0 14px}
+.ad-tile{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.ad-tile strong{font-family:var(--f-display);font-size:28px;letter-spacing:-.02em;color:#fff}
+.ad-tile span{font-size:13px;color:#cfd2ea}
+.ad-body{display:flex;flex-direction:column;gap:18px;padding-block:24px 60px}
+.ad-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ad-head h2{margin:0}
+.ad-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (max-width:700px){.ad-tiles{grid-template-columns:repeat(2,1fr)}}
+.ad-search{font:inherit;font-size:15px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);min-width:min(320px,100%)}
+.lp-btn-ghost-dark{color:var(--ink);border:1px solid var(--line);background:#fff}
+.ad-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ad-table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+.ad-table th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ad-table td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ad-table tr:last-child td{border-bottom:0}
+.ad-sub{color:var(--muted);font-size:13px}
+.ad-pill{display:inline-block;margin-top:4px;font-size:12px;border-radius:999px;padding:2px 8px;background:var(--surface-2,#f1f0ff)}
+.ad-pill.warn{background:#fff1e6;color:#a6460f}
+.ad-empty{text-align:center;color:var(--muted)}
+.kt-muted{color:var(--muted);margin:0 0 12px;line-height:1.5}

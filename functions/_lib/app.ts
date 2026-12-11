@@ -16,6 +16,8 @@ export interface AppEnv {
   ANTHROPIC_API_KEY?: string;
   /** Optional model override, default claude-sonnet-5-5. */
   AI_MODEL?: string;
+  /** Comma-separated e-mail addresses allowed to open the back office (/admin). */
+  ADMIN_EMAILS?: string;
 }
 
 export interface Ctx<E = AppEnv> {

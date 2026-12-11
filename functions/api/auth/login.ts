@@ -23,7 +23,7 @@ export const onRequestPost = handle(async ({ request, env, waitUntil }) => {
     await limit(env.DB, `verify-resend:${email}`, 3, 3_600_000).then(
       async () => {
         const token = await issueToken(env, user.id, 'verify');
-        waitUntil(sendMail(env, { to: email, ...verifyMail(link(request, '/api/auth/verify?t=', token)) }));
+        waitUntil(sendMail(env, { to: email, ...verifyMail(link(request, '/api/auth/verify?t=', token)) }, { kind: 'Bestätigung', userId: user.id }));
       },
       () => undefined,
     );

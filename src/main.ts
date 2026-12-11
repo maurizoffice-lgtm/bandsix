@@ -129,7 +129,7 @@ async function startApp(exam?: Exam) {
   const v = `?v=${__BUILD_ID__}`;
   const urls = want === 'ielts'
     ? [...IELTS_FILES.map((f) => `${BASE}ielts/${f}`), `${BASE}ielts/ielts-app.js`]
-    : [...LEGACY_FILES.map((f) => `${BASE}legacy/${f}`), `${BASE}ext/app-ext.js`];
+    : [...LEGACY_FILES.map((f) => `${BASE}legacy/${f}`), `${BASE}ext/app-ext.js`, `${BASE}ext/people.js`];
   await Promise.all(urls.map((u) => loadScript(u + v)));
   window.scrollTo(0, 0);
 }

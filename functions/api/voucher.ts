@@ -38,8 +38,8 @@ export const onRequestPost = handle(async ({ request, env }) => {
     const ent = (await loadEntitlements(env.DB, user.id, t))[v.exam];
     if (ent.owned >= MAX_MOCKS) throw new HttpError(409, 'all_mocks_owned');
   }
-  await env.DB.prepare('INSERT INTO purchases (id, user_id, exam, product, created_at, source, ref) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(crypto.randomUUID(), user.id, v.exam, v.product, t, 'voucher', `${ref}:${user.id}`)
+  await env.DB.prepare('INSERT INTO purchases (id, user_id, exam, product, created_at, source, ref, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(crypto.randomUUID(), user.id, v.exam, v.product, t, 'voucher', `${ref}:${user.id}`, code)
     .run();
   const ent = (await loadEntitlements(env.DB, user.id, t))[v.exam];
   return json({ ok: true, exam: v.exam, product: v.product, entitlement: ent });

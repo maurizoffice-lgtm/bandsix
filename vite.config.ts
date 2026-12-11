@@ -11,7 +11,7 @@ export default defineConfig({
     rollupOptions: {
       // Static legal pages next to the app, linked from every footer.
       input: Object.fromEntries(
-        ['index', 'konto', 'impressum', 'datenschutz', 'nutzungsbedingungen', 'widerruf'].map((n) => [n, `${n}.html`]),
+        ['index', 'konto', 'admin', 'impressum', 'datenschutz', 'nutzungsbedingungen', 'widerruf'].map((n) => [n, `${n}.html`]),
       ),
     },
   },
